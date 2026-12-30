@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ContentForge AI · Studio</title><link rel="stylesheet" href="style.css"><script defer src="transcripts.js"></script><script defer src="memory.js"></script><script defer src="source_review.js"></script><script defer src="studio.js"></script></head>
-<body><aside>
+<body class="landing"><aside>
 <strong class="brand"><svg viewBox="0 0 36 36" width="32"><path fill="#6b49ee" d="M2 9 18 1 34 9 18 17ZM2 18l6-3 10 5 10-5 6 3-16 8ZM2 27l6-3 10 5 10-5 6 3-16 8Z"/></svg>ContentForge <small>AI</small></strong>
 <button id="new" class="primary" data-i="plus">New project</button>
-<nav><button class="active" data-i="studio" id="studio">Studio</button><button data-i="folder" id="projects">Projects</button><button data-i="users" id="clients">Clients</button></nav>
+<nav><button class="active" data-i="studio" id="studio">Home</button><button data-i="folder" id="projects">Projects</button><button data-i="users" id="clients">Clients</button></nav>
 <div class="recent"><h5>RECENT PROJECTS</h5><div id="list"></div></div>
 <footer><i>FT</i><div>Farah Tanveer<br><small>Personal workspace</small></div></footer></aside>
 <main><header><span>Workspace　 /　 <b>Studio</b></span><small id="status">Local session</small><button id="save" data-i="save">Save</button><button id="export" data-i="download">Export DOCX</button></header>
 <div id="tasks" aria-live="polite"></div>
+<div id="home"><small>PERSONAL WORKSPACE</small><h1>Projects</h1><div id="assignments"></div></div>
 <div class="workspace">
 <section><h2 data-i="sliders">Content brief</h2>
 <label>Client<select id="client"></select></label>
