@@ -1,4 +1,5 @@
 import re
+from modes import outline, sections
 from typing import Literal, TypedDict
 from pydantic import BaseModel, ConfigDict, Field
 from langgraph.graph import StateGraph, START, END
@@ -141,6 +142,8 @@ def local(b):
         return re.sub(r"\bteh\b", "the", b.body)
     if b.operation == "Rewrite":
         return b.body.replace("in order to", "to").replace("due to the fact that", "because")
+    if sections(b):
+        return outline(b)
     audience = b.audience or "your audience"
     return (f"# Opening\nWhat comes to mind when you hear “{b.topic}”? "
             f"Let’s look at it through the eyes of {audience}.\n\n"

@@ -61,3 +61,14 @@ class Tests(unittest.TestCase):
         b.operation="Format"
         self.assertEqual(plan(b),["Format"])
         self.assertEqual(workflow(self.fail).invoke({"brief":b})["body"],b.body)
+
+    def test_content_modes(self):
+        for mode, heading in [("Blog","Reader question"),("Article","Lead"),
+                              ("SEO article","Search intent"),("Short video script","Hook"),
+                              ("Academic writing","Literature synthesis")]:
+            b = Brief(topic="Rain",mode=mode,audience="Viewers",length="200")
+            result = workflow().invoke({"brief":b})
+            self.assertIn("# "+heading, result["body"])
+        for topic,heading in [("Rain proposal","Proposed methods"),("Rain manuscript","Results")]:
+            b = Brief(topic=topic,mode="Academic writing",references="Study notes")
+            self.assertIn("# "+heading, workflow().invoke({"brief":b})["body"])
