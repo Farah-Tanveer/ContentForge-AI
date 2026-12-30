@@ -1,0 +1,250 @@
+const $ = id => document.getElementById(id)
+const paths = {
+ plus:'M5 12h14M12 5v14',studio:'M3 3h18v18H3zM9 3v18M9 10h12',
+ folder:'M2 5h8l3 3h9v12H2z',users:'M10 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M3 21a7 7 0 0 1 14 0M17 5q6 4 0 7M18 15q4 1 4 6',
+ save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M8 21v-7h8v7',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',
+ sliders:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4v6h4V4zM13 14v6h4v-6z',
+ spark:'M10 3Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 3M19 2v6M16 5h6',
+ edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',eye:'M2 12Q12-3 22 12Q12 27 2 12M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+ check:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l4 4 6-8',
+ undo:'M4 4v7h7M4 11Q18-2 21 13Q22 21 10 20',
+ copy:'M8 8h13v13H8zM4 16H3V3h13v1'
+}
+document.querySelectorAll('[data-i]').forEach(el=>{
+ el.insertAdjacentHTML('afterbegin','<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="'+paths[el.dataset.i]+'"/></svg>')
+})
+const fields='mode topic audience tone length instructions references required banned body operation provider'.split(' ')
+const brief=()=>Object.fromEntries(fields.map(k=>[k,$(k).value]))
+const defaults=brief(), body=$('body'), dialog=document.querySelector('dialog')
+let db=JSON.parse(localStorage.getItem('forge1')||'{"projects":[],"clients":[]}'), id, previous, timer, revision=0
+function message(title,text=''){
+ $('title').textContent=title
+ $('dialog').textContent=text
+ dialog.showModal()
+}
+function button(parent,label,action){
+ const el=document.createElement('button')
+ el.textContent=label
+ el.onclick=action
+ parent.append(el)
+}
+function persist(){
+ localStorage.setItem('forge1',JSON.stringify(db))
+ recent()
+}
+function recent(){
+ $('list').replaceChildren()
+ db.projects.slice(0,5).forEach(p=>button($('list'),p.topic,()=>openProject(p)))
+}
+function options(selected){
+ $('client').replaceChildren(new Option('Independent project',''),...db.clients.map(c=>new Option(c.name,c.id)))
+ $('client').value=selected||''
+}
+function openProject(p={},force=false){
+ if(!force && $('status').textContent==='Unsaved' && !confirm('Discard unsaved changes?')) return
+ dialog.close()
+ id=p.id
+ previous=undefined
+ fields.forEach(k=>$(k).value=p[k]??defaults[k])
+ $('provider').value='Local'
+ $('color').value=p.color||'Yellow'
+ options(p.client)
+ $('cover').hidden=!p.sample
+ view(false)
+ update(false)
+ $('status').textContent=p.sample?'Example':id?'Saved locally':'New project'
+ $('paper').scrollTop=0
+ window.scrollTo(0,0)
+}
+$('new').onclick=()=>openProject()
+$('studio').onclick=()=>body.focus()
+$('save').onclick=()=>{
+ if(!$('topic').value.trim())return message('Add a title before saving')
+ id ||= crypto.randomUUID()
+ const project={...brief(),id,color:$('color').value,client:$('client').value,sample:!$('cover').hidden}
+ db.projects=[project,...db.projects.filter(p=>p.id!==id)]
+ persist()
+ $('status').textContent='Saved locally'
+}
+$('projects').onclick=()=>{
+ message('Projects',db.projects.length?'':'Save your first project to see it here.')
+ db.projects.forEach(p=>{
+  const row=document.createElement('div')
+  row.className='row'
+  $('dialog').append(row)
+  button(row,p.topic,()=>openProject(p))
+  button(row,'Delete',()=>{
+   if(!confirm('Delete this saved project?')) return
+   db.projects=db.projects.filter(x=>x.id!==p.id)
+   if(id===p.id){
+    id=undefined
+    $('status').textContent='Unsaved'
+   }
+   persist()
+   $('projects').click()
+  })
+ })
+}
+function profile(c){
+ const name=prompt('Client alias',c?.name||'')?.trim()
+ if(!name)return
+ const audience=prompt('Default audience',c?.audience||'')
+ if(audience===null)return
+ const instructions=prompt('Writing guidelines',c?.instructions||'')
+ if(instructions===null)return
+ const item={name,audience,instructions,id:c?.id||crypto.randomUUID()}
+ db.clients=[item,...db.clients.filter(x=>x.id!==item.id)]
+ persist()
+ options($('client').value)
+ $('clients').click()
+}
+$('clients').onclick=()=>{
+ message('Clients','Saved in this browser. Select a client on a new project to apply defaults.')
+ button($('dialog'),'Add client',()=>profile())
+ db.clients.forEach(c=>{
+  const row=document.createElement('div')
+  row.className='row'
+  $('dialog').append(row)
+  button(row,c.name,()=>profile(c))
+  button(row,'Delete',()=>{
+   if(db.projects.some(p=>p.client===c.id))return message('Delete linked projects first')
+   if($('client').value===c.id)return message('Close the current client project first')
+   if(!confirm('Delete this profile?'))return
+   db.clients=db.clients.filter(x=>x.id!==c.id)
+   persist()
+   options($('client').value)
+   $('clients').click()
+  })
+ })
+}
+let selected=''
+$('client').onchange=()=>{
+ const next=$('client').value
+ if($('status').textContent==='Unsaved' &&
+    !confirm('Start a blank project for this client? Unsaved changes will be lost.')){
+  $('client').value=selected
+  return
+ }
+ const c=db.clients.find(x=>x.id===next)
+ openProject({client:next,audience:c?.audience,instructions:c?.instructions},true)
+}
+async function request(action,consent=false){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({action,brief:{...brief(),consent},color:$('color').value})})
+ if(!response.ok)throw Error((await response.json()).error)
+ return action==='export'?response.blob():response.json()
+}
+function view(preview){
+ $('editor').classList.toggle('active',!preview)
+ $('preview').classList.toggle('active',preview)
+ body.hidden=document.querySelector('.tools').hidden=preview
+ $('render').hidden=!preview
+ $('render').replaceChildren()
+ if(preview)for(const line of body.value.split('\n')){
+  const tag=line.startsWith('# ')?'h3':line.startsWith('> ')?'blockquote':'div'
+  const el=document.createElement(tag)
+  el.textContent=tag==='div'?line||' ':line.slice(2)
+  $('render').append(el)
+ }
+ else resize()
+}
+function resize(){
+ body.style.height='auto'
+ body.style.height=Math.max(350,body.scrollHeight+10)+'px'
+}
+$('editor').onclick=()=>view(false)
+$('preview').onclick=()=>view(true)
+window.onresize=resize
+function update(dirty=true){
+ selected=$('client').value
+ const version=++revision
+ if(dirty)$('status').textContent='Unsaved'
+ document.querySelector('h1').textContent=$('topic').value||'Untitled project'
+ $('undo').disabled=previous===undefined
+ const op=$('operation').value
+ $('generate').lastChild.textContent={Draft:'Generate draft',Review:'Run checks',Format:'Export DOCX',Grammar:'Correct grammar',Rewrite:'Rewrite text'}[op]
+ $('hint').textContent=['Review','Format'].includes(op)?'Runs locally':$('provider').value==='Azure'?'Requires approval for each request':op==='Draft'?'Local starter template · No AI calls':'Limited local substitutions'
+ resize()
+ clearTimeout(timer)
+ timer=setTimeout(async()=>{
+  const result=await request('check')
+  if(version!==revision)return
+  $('words').textContent=result.words+' words'
+  $('time').textContent=Math.ceil(result.words/145)+' min read'
+ },220)
+}
+document.addEventListener('input',e=>{
+ if(e.target.id==='topic')$('cover').hidden=true
+ if(!['client','upload'].includes(e.target.id))update()
+})
+$('upload').onchange=async e=>{
+ const version=revision
+ const files=[...e.target.files]
+ if(files.reduce((n,f)=>n+f.size,0)>500000)return message('Choose less than 500 KB of text')
+ const text=await Promise.all(files.map(f=>f.text()))
+ if(version!==revision)return
+ $('references').value=[$('references').value,...text].filter(Boolean).join('\n')
+ e.target.value=''
+ update()
+}
+$('checks').onclick=async()=>{
+ const result=await request('check')
+ message('Document checks',[result.words+' narration words',...result.warnings,
+ 'Checks cover length, phrase rules, numbered source lines and exact eight-word overlap with pasted references. Facts, rights and originality require review.'].join('\n\n'))
+}
+$('generate').onclick=async()=>{
+ const op=$('operation').value
+ if(op==='Review')return $('checks').click()
+ if(op==='Format')return $('export').click()
+ const cloud=$('provider').value==='Azure'
+ if(cloud&&!confirm('Send this brief, draft and all references to your Azure deployment for one potentially billable request?'))return
+ const version=revision
+ $('generate').disabled=true
+ $('generate').lastChild.textContent='Writing…'
+ try{
+  const result=await request('write',cloud)
+  if(version!==revision)return message('The brief changed. Run again to apply changes.')
+  if(result.questions.length)return message('Before writing',result.questions.join('\n'))
+  previous=body.value
+  body.value=result.body
+  view(false)
+  update()
+  $('paper').scrollTop=0
+  if(innerWidth<820)document.querySelector('article').scrollIntoView()
+ }finally{
+  $('generate').disabled=false
+  update($('status').textContent==='Unsaved')
+ }
+}
+$('undo').onclick=()=>{
+ body.value=previous
+ previous=undefined
+ view(false)
+ update()
+}
+$('copy').onclick=async()=>{
+ await navigator.clipboard.writeText(body.value)
+ message('Copied to clipboard')
+}
+$('export').onclick=async()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(await request('export'))
+ link.download=($('topic').value||'ContentForge')+'.docx'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+for(const [key,value] of Object.entries({heading:'# ',note:'> ',cite:'[1]'})){
+ $(key).onclick=()=>{
+  const pos=key==='cite'?body.selectionStart:body.value.lastIndexOf('\n',body.selectionStart-1)+1
+  body.setRangeText(value,pos,pos,'end')
+  body.focus()
+  update()
+ }
+}
+window.onunhandledrejection=e=>message('Unable to complete request',e.reason.message)
+window.onbeforeunload=e=>{if($('status').textContent==='Unsaved')e.preventDefault()}
+recent()
+openProject(db.projects[0]||{sample:true,topic:'Why the Ocean Glows at Night',audience:'Curious science enthusiasts',length:'120–150',
+ instructions:'Open with a vivid scene. Explain bioluminescence in simple terms and end with a memorable image.',
+ body:'> Opening shot · A quiet beach after sunset\n\nYou step into the water, and suddenly a thousand tiny blue lights scatter around your ankles. You take another step. It happens again.\n\nThere’s no flashlight, no neon sign, no trick of the camera. The ocean itself seems to be glowing.\n\n# A living light\n\nLook closer. That blue trail can come from tiny organisms called dinoflagellates. When a wave rolls over them, or your foot stirs the water, some of them respond with a brief flash of light.\n\n> Editor note · Verify the species and location before recording.\n\nScientists call this bioluminescence. It’s light made by a chemical reaction inside a living thing.\n\nNow imagine that wave again. What looked like one glowing ribbon was a crowd of tiny lights, each flickering for just a moment.'})

@@ -5,3 +5,13 @@ Use Python 3.13 in a virtual environment. Run `python -m pip install -r requirem
 The local LangGraph workflow validates the brief before invoking a writer. Review and formatting bypass the writer. The offline writer creates a starter outline and offers limited rule-based edits. Counts exclude # headings, > notes, bracketed references, URLs and timestamps. Hyphenated words and contractions count once. Supply explicit tolerance for approximate lengths. Targets are checked, never silently padded.
 
 Development choices are provisional. Keep client material in private/ outside version control. Cloud hosting, retention policy, paid services and publication require separate decisions.
+
+## Run the studio
+
+Run `python app.py` and visit http://127.0.0.1:8765 in a private, trusted browser profile. The server binds only to loopback. No front-end build is required. This is a single-writer development app without accounts. Save stores the complete brief and sources in unencrypted browser local storage for this origin. Clearing site data removes saved work. Use synthetic data for evaluation.
+
+Start a new project, choose a client before entering text, then fill in the brief. Local Draft supplies a scaffold. Grammar fixes “teh” and Rewrite shortens two common phrases. Review checks counts and phrases. Prefix headings with "# " and editorial notes with "> ". Number citations by reference line, starting at [1]. Export includes all source lines. Word highlighting applies to notes. Review all results manually.
+
+For optional Azure OpenAI, set AZURE_OPENAI_ENDPOINT (https://RESOURCE.openai.azure.com), AZURE_OPENAI_DEPLOYMENT (chat-compatible deployment name) and AZURE_OPENAI_API_KEY in the server process environment before starting. Never commit credentials. Selecting Azure for a writing action prompts before sending the full brief, draft and sources. Each approved action makes one potentially billable request. No automatic retries. Reopening a project resets to Local.
+
+The six content labels guide prompting. Dedicated SEO, academic validation, automatic research, media transcription, client learning, production deployment and longitudinal evaluation remain roadmap work.
