@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!*.py
+!index.html
+!studio.js
+!memory.js
+!transcripts.js
+!style.css
+!sea.svg

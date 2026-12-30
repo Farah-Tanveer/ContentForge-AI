@@ -31,3 +31,16 @@ Feedback & history is available after selecting a client. Project-only feedback 
 For selective edits choose Grammar or Rewrite, set Revision scope to Selection only, then highlight the passage in the editor. The server receives that fragment with the brief and references. Undo restores the prior body. Azure-only Resize uses the target for the selected text. Feedback reads Instructions and Research uses previously selected evidence. Review the final document checks separately.
 On Windows, PNG/JPEG screenshot import uses the installed Windows OCR engine via Windows PowerShell. English recognition requires an installed language pack. Input stays in memory. Maximum image area is 12 megapixels. Verify extracted text against the original. For scanned PDFs, import individual page screenshots or provide a text export.
 Speech decoding resamples to 16 kHz mono, limits recordings to 30 minutes and clips model timestamps at the actual end of the recording.
+
+## Local container evaluation
+
+With Docker Desktop in Linux container mode, run `docker compose up --build -d --wait`. Open http://127.0.0.1:8766 and stop with `docker compose down`. The build runs the Python suite. A separate browser origin means the native studio's saved projects do not appear here. The base image excludes local Whisper, Windows OCR, secrets and project data. Do not expose it publicly. Private cloud access control, server-side storage, background workers and a restore drill still require deployment work.
+With both servers running, run `python check_install.py` to verify the static asset routes, blocked file and origin requests, deterministic workflow, counts and DOCX content on both ports. The check uses a local template, sends no external queries and writes no projects.
+
+### Current evaluation boundaries
+
+- Native and container deployments are for one trusted user on the same machine. Use an isolated browser profile. Access controls for multiple users, server-side retention, private hosting, cloud backup and restore are pending.
+- The studio can search public providers, link sources and flag unreferenced passages. It does not independently verify claims, scholarly credibility, licensing, completeness or plagiarism. Pasted URLs are not fetched automatically.
+- In Sources & guidelines, changing reference lines can change citation numbering. Review the evidence map after edits. Video candidates require visual confirmation.
+- Extra Azure revisions are planned as ordered instructions in one model call. Do not assume exact length, factual preservation or stylistic compliance. Check the report and review the document.
+- This build has not completed the planned month of private evaluation. It makes no production availability, privacy certification or cost guarantees.
