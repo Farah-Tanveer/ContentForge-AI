@@ -25,6 +25,9 @@ def pages(stream):
 
 def extract(name, payload):
     name = " ".join(name.split())[:200]
+    if Path(name).suffix.lower() in (".png", ".jpg", ".jpeg"):
+        from ocr import recognize
+        return recognize(name,payload)
     parser = {".pdf": pages, ".docx": paragraphs}.get(Path(name).suffix.lower())
     if not parser:
         raise ValueError("Expected PDF or DOCX.")
