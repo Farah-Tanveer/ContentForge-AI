@@ -5,7 +5,7 @@ from pathlib import Path
 from pydantic import ValidationError
 from editorial import export, inspect_sources, pipeline
 from forge import Brief, review
-from research import Search, research
+from jobs import JobRunner
 
 ROOT = Path(__file__).parent
 CONTAINER = os.getenv("FORGE_CONTAINER") == "1"
@@ -13,21 +13,15 @@ HOST = "127.0.0.1:8766" if CONTAINER else "127.0.0.1:8765"
 
 
 def run(data):
-    if data["action"] == "extract":
-        from documents import extract
-        return extract(data["name"], data["payload"])
-    if data["action"] == "research":
-        return research(Search.model_validate(data))
     b = Brief.model_validate(data["brief"])
-    if data["action"] == "originality":
-        from originality import compare
-        return compare(b.body, b.references)
     if data["action"] == "export":
         return export(b, data.get("color"), data.get("style", "Sources"), data.get("evidence"))
     if data["action"] == "check":
         result = review(b, b.body)
         result["warnings"] += inspect_sources(b.body, b.references)
         return result
+    if data["action"] != "write":
+        raise ValueError("Unknown operation.")
     result = pipeline.invoke({"brief": b})
     return {"questions": result["questions"], "body": result.get("body"),
             "report": result.get("report")}
@@ -59,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         media = self.path == "/transcribe"
         expected = "application/octet-stream" if media else "application/json"
-        if (self.path not in ("/api", "/transcribe") or self.headers.get("Host") != HOST or
+        if (self.path not in ("/api", "/transcribe", "/jobs", "/control") or self.headers.get("Host") != HOST or
                 self.headers.get("Origin") != "http://" + HOST or
                 self.headers.get("Content-Type") != expected):
             return self.send_error(403)
@@ -70,11 +64,21 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= limit:
                 raise ValueError(f"Expected a nonempty request up to {limit // 1000000} MB.")
             payload = self.rfile.read(size)
-            if media:
-                from speech import transcribe
-                result = transcribe(payload)
+            data = {} if media else json.loads(payload)
+            if not isinstance(data, dict):
+                raise ValueError("Expected an object.")
+            if self.path == "/control":
+                result = self.server.jobs.control(data.get("token"),data.get("command"))
+            elif media or self.path == "/jobs":
+                kind = "transcribe" if media else data.get("action")
+                if kind == "transcribe" and not media:
+                    raise ValueError("Expected a recording.")
+                result = self.server.jobs.submit(kind,payload)
+                return self.send(json.dumps(result).encode(),mime,202)
             else:
-                result = run(json.loads(payload))
+                if data.get("action") == "write" and data.get("brief",{}).get("provider") == "Azure":
+                    raise ValueError("Submit Azure writing through the job queue.")
+                result = run(data)
             if isinstance(result, bytes):
                 return self.send(result, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
             self.send(json.dumps(result).encode(), mime)
@@ -88,4 +92,11 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("http://" + HOST, flush=True)
-    ThreadingHTTPServer(("0.0.0.0" if CONTAINER else "127.0.0.1", 8765), Handler).serve_forever()
+    folder = Path("/tmp") if CONTAINER else ROOT / "private"
+    folder.mkdir(exist_ok=True)
+    with ThreadingHTTPServer(("0.0.0.0" if CONTAINER else "127.0.0.1", 8765), Handler) as server:
+        server.jobs = JobRunner(folder / "jobs.sqlite")
+        try:
+            server.serve_forever()
+        finally:
+            server.jobs.close()

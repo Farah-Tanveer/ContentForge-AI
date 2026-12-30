@@ -1,0 +1,25 @@
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome'})
+ try{
+  const page=await browser.newPage()
+  await page.goto('http://127.0.0.1:8765')
+  await page.click('#new')
+  await page.click('summary')
+  const phrase='A large whale swims through the deep water.'
+  await page.fill('#references',Array(100).fill(phrase).join('\n'))
+  await page.fill('#body',phrase)
+  const response=page.waitForResponse(r=>r.url().endsWith('/jobs'))
+  await page.click('#similarity')
+  assert.equal((await response).status(),202)
+  await page.waitForSelector('.job.running')
+  await page.fill('#body','My updated draft')
+  await page.click('.job button')
+  await page.waitForSelector('.job',{state:'detached'})
+  assert.equal(await page.inputValue('#body'),'My updated draft')
+  await page.waitForSelector('#similarity:enabled')
+  assert.match(await page.innerText('#dialog'),/cancelled/)
+  console.log('Async acceptance, live editing and cancellation passed')
+ }finally{await browser.close()}
+})()
