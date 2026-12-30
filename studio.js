@@ -51,6 +51,7 @@ function openProject(p={},force=false){
  fields.forEach(k=>$(k).value=p[k]??defaults[k])
  $('provider').value='Local'
  $('color').value=p.color||'Yellow'
+ $('style').value=p.style||'Sources'
  options(p.client)
  $('cover').hidden=!p.sample
  view(false)
@@ -66,6 +67,7 @@ $('save').onclick=()=>{
  id ||= crypto.randomUUID()
  const project={...brief(),id,color:$('color').value,client:$('client').value,sample:!$('cover').hidden}
  const lines=new Set(project.references.split('\n'))
+ project.style=$('style').value
  project.evidence=Object.fromEntries(Object.entries(evidence).filter(([key])=>lines.has(key)))
  db.projects=[project,...db.projects.filter(p=>p.id!==id)]
  persist()
@@ -135,7 +137,8 @@ $('client').onchange=()=>{
 }
 async function request(action,consent=false){
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({action,brief:{...brief(),consent},color:$('color').value})})
+ body:JSON.stringify({action,brief:{...brief(),consent},color:$('color').value,
+  style:$('style').value,evidence:action==='export'&&$('style').value!=='Sources'?evidence:undefined})})
  if(!response.ok)throw Error((await response.json()).error)
  return action==='export'?response.blob():response.json()
 }

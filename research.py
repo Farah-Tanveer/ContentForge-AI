@@ -42,8 +42,13 @@ def europe_pmc(query):
         doi = p.get("doi")
         url = ("https://doi.org/" + quote(doi) if doi else
                "https://europepmc.org/article/" + quote(p["source"]) + "/" + quote(p["id"]))
-        yield article(p["title"], url, p.get("abstractText"), p.get("authorString"),
+        item = article(p["title"], url, p.get("abstractText"), p.get("authorString"),
                       p.get("pubYear"), p.get("journalInfo", {}).get("journal", {}).get("title"))
+        item["people"] = [dict(family=a["lastName"], given=a.get("firstName") or a.get("initials") or "")
+                          if a.get("lastName") else dict(literal=a["collectiveName"])
+                          for a in p.get("authorList", {}).get("author", [])
+                          if a.get("lastName") or a.get("collectiveName")]
+        yield item
 
 
 def fetch(url, **params):

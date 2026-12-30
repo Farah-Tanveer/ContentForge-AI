@@ -57,10 +57,14 @@ def inspect_sources(body, references):
     return warnings
 
 
-def export(b, color):
+def export(b, color, style="Sources", evidence=None):
+    text, entries = b.body, []
+    if style != "Sources":
+        from bibliography import format_sources
+        text, entries = format_sources(b, style, evidence or {})
     doc = Document()
     doc.add_heading(b.topic, 0)
-    for block in parse(b.body):
+    for block in parse(text):
         if block.kind == "heading":
             doc.add_heading(block.text, 1).runs[0].bold = True
         elif block.kind == "note":
@@ -70,7 +74,11 @@ def export(b, color):
                                         "Green": WD_COLOR_INDEX.BRIGHT_GREEN}.get(color)
         else:
             doc.add_paragraph(block.text)
-    if b.references:
+    if entries:
+        doc.add_heading("Works Cited" if style == "MLA" else "References", 1)
+        for entry in entries:
+            doc.add_paragraph(entry)
+    elif b.references:
         doc.add_heading("Sources", 1)
         for i, line in enumerate(b.references.splitlines(), 1):
             doc.add_paragraph(f"[{i}] {line}")
