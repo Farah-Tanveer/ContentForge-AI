@@ -41,6 +41,6 @@ With both servers running, run `python check_install.py` to verify the static as
 
 - Native and container deployments are for one trusted user on the same machine. Use an isolated browser profile. Access controls for multiple users, server-side retention, private hosting, cloud backup and restore are pending.
 - The studio can search public providers, link sources and flag unreferenced passages. It does not independently verify claims, scholarly credibility, licensing, completeness or plagiarism. Pasted URLs are not fetched automatically.
-- In Sources & guidelines, changing reference lines can change citation numbering. Review the evidence map after edits. Video candidates require visual confirmation.
+- Changing referenced lines triggers a persistent review prompt. Check the evidence map and acknowledge changed links before export. Missing references must be restored or their markers removed. Video candidates require visual confirmation.
 - Extra Azure revisions are planned as ordered instructions in one model call. Do not assume exact length, factual preservation or stylistic compliance. Check the report and review the document.
 - This build has not completed the planned month of private evaluation. It makes no production availability, privacy certification or cost guarantees.

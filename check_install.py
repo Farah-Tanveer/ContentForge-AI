@@ -9,7 +9,7 @@ def verify(origin):
              "length": "100", "provider": "Local"}
     with httpx.Client(base_url=origin, headers={"Origin": origin}, trust_env=False, timeout=30) as client:
         assert "ContentForge" in client.get("/").raise_for_status().text
-        for asset in ("memory.js","studio.js","style.css","transcripts.js","sea.svg"):
+        for asset in ("memory.js","source_review.js","studio.js","style.css","transcripts.js","sea.svg"):
             client.get("/"+asset).raise_for_status()
         assert client.get("/.env").status_code == 404
         assert client.post("/api",json={},headers={"Origin":"https://example.org"}).status_code == 403
