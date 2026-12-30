@@ -21,7 +21,9 @@
 <details><summary>Sources & guidelines</summary>
 <label>Sources · one per line<textarea id="references" rows="4"></textarea></label>
 <label>Import text, captions, PDF or DOCX · 500 KB total<input type="file" id="upload" accept=".txt,.md,.srt,.vtt,.pdf,.docx" multiple></label>
-<label>Find clips in uploaded captions<input type="search" id="query" placeholder="Search SRT or VTT text"></label>
+<label>Transcribe authorized audio or video locally · 25 MB<input id="media" type="file" accept="audio/*,video/*"></label>
+<small id="mediaStatus" role="status"></small>
+<label>Find clips in uploaded captions<input type="search" id="query" placeholder="Search transcript text"></label>
 <button id="find">Find timestamps</button>
 <label>Required phrases · comma separated<input id="required"></label>
 <label>Prohibited phrases<input id="banned"></label>

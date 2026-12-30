@@ -28,6 +28,17 @@ async function test(){
   assert.match(await page.innerText('#dialog'),/Uncited/)
   assert.match(await page.innerText('#dialog'),/https:\/\//)
   await page.click('.close')
+  await page.click('summary')
+  await page.selectOption('#style','APA')
+  const download=page.waitForEvent('download')
+  await page.click('#export')
+  assert.equal(await (await download).failure(),null)
+  if(process.env.TEST_WAV){
+   page.once('dialog',d=>d.accept())
+   await page.setInputFiles('#media',process.env.TEST_WAV)
+   await page.waitForFunction(()=>document.querySelector('#references').value.includes('Faster Whisper'),null,{timeout:90000})
+   assert.match(await page.inputValue('#references'),/00:00:.* --> .*ocean/i)
+  }
   assert.deepEqual(errors,[])
   console.log('Research, source selection, citation persistence and evidence map passed')
  } finally {await browser.close()}
