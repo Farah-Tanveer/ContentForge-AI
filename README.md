@@ -21,3 +21,9 @@ Research topic sends only the displayed search phrase to Europe PMC and English 
 Use + Citation to choose the active source line. Evidence map highlights missing links and uncited passages, without asserting factual accuracy. Editing or reordering lines can change what a number refers to. To run the opt-in live smoke test, install playwright-core and Chrome, start the server and run node test_studio.cjs. It sends only public sample keywords.
 Word citations defaults to Sources, including the raw list. APA, MLA and IEEE convert numbered markers on export and include only cited research records. Manual or changed lines need the default export. Plain-text CSL rendering lacks rich typography. Check incomplete metadata and style details against the original.
 Import trusted, authorized text-based PDF or DOCX locally under Sources & guidelines. Limits are 500 KB per batch, 100 pages per PDF, 5 MB uncompressed Word document XML and 180 KB extracted text per file. Word body paragraphs include table cells. Image-only pages need OCR. Use smaller excerpts for large projects.
+
+## Optional offline speech recognition
+
+Install requirements-speech.txt in your environment and place a trusted Faster Whisper English model directory in private/tiny.en or set FORGE_WHISPER_DIR. Restart the server. Select authorized audio or video under Sources & guidelines, confirm local processing and keep the project unchanged while the job runs. Only one request runs at once. Use short clips up to 25 MB. The server decodes in memory and stores no recording. Saving a project retains transcript lines in the browser. Approving Azure later includes those lines. No external transcription service is enabled. Speech timing is estimated, not visual verification.
+
+The Chrome test also transcribes a synthetic clip containing the word ocean if TEST_WAV points to its path.

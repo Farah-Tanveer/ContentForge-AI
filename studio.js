@@ -46,6 +46,7 @@ function openProject(p={},force=false){
  if(!force && $('status').textContent==='Unsaved' && !confirm('Discard unsaved changes?')) return
  dialog.close()
  id=p.id
+ $('mediaStatus').textContent=''
  evidence={...p.evidence}
  previous=undefined
  fields.forEach(k=>$(k).value=p[k]??defaults[k])
@@ -183,7 +184,7 @@ function update(dirty=true){
 }
 document.addEventListener('input',e=>{
  if(e.target.id==='topic')$('cover').hidden=true
- if(!dialog.contains(e.target)&&!['client','upload','query'].includes(e.target.id))update()
+ if(!dialog.contains(e.target)&&!['client','upload','query','media'].includes(e.target.id))update()
 })
 $('upload').onchange=async e=>{
  const version=revision
@@ -393,4 +394,32 @@ $('trace').onclick=()=>{
   }
   $('dialog').append(card)
  }
+}
+
+$('media').onchange=async event=>{
+ const control=event.target
+ const file=control.files[0]
+ control.value=''
+ if(!file)return
+ if(!file.size||file.size>25000000)return message('Select a nonempty recording up to 25 MB')
+ if(!confirm('Confirm permission to transcribe this file locally. The transcript will be added to project sources.'))return
+ const version=revision
+ const status=$('mediaStatus')
+ control.disabled=true
+ status.textContent='Transcribing locally…'
+ try{
+  const response=await fetch('/transcribe',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file})
+  const data=await response.json()
+  if(version!==revision){
+   status.textContent='Project changed. Transcript discarded. Import again.'
+   return
+  }
+  if(!response.ok){status.textContent=data.error;return}
+  const lines=data.cues.map(c=>file.name.replace(/[|\r\n]/g,' ')+' · '+data.provider+' | '+c.start+' --> '+c.end+' | '+c.text)
+  const ref=$('references')
+  ref.value=[ref.value,...lines].filter(Boolean).join('\n')
+  status.textContent=lines.length+' transcript segments added. Verify words and timings.'
+  update()
+ }catch{status.textContent='Transcription failed. Check the local server.'}
+ finally{control.disabled=false}
 }

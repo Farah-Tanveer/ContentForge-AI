@@ -49,16 +49,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send((ROOT / name).read_bytes(), mime)
 
     def do_POST(self):
-        if (self.path != "/api" or self.headers.get("Host") != HOST or
+        media = self.path == "/transcribe"
+        expected = "application/octet-stream" if media else "application/json"
+        if (self.path not in ("/api", "/transcribe") or self.headers.get("Host") != HOST or
                 self.headers.get("Origin") != "http://" + HOST or
-                self.headers.get("Content-Type") != "application/json"):
+                self.headers.get("Content-Type") != expected):
             return self.send_error(403)
         mime = "application/json"
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if not 0 < size <= 1000000:
-                raise ValueError("Request exceeds 1 MB.")
-            result = run(json.loads(self.rfile.read(size)))
+            limit = 25000000 if media else 1000000
+            if not 0 < size <= limit:
+                raise ValueError(f"Expected a nonempty request up to {limit // 1000000} MB.")
+            payload = self.rfile.read(size)
+            if media:
+                from speech import transcribe
+                result = transcribe(payload)
+            else:
+                result = run(json.loads(payload))
             if isinstance(result, bytes):
                 return self.send(result, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
             self.send(json.dumps(result).encode(), mime)
