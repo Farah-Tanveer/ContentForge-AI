@@ -24,4 +24,14 @@ function repeated(projects,client,id,text){
  }
  return hits
 }
-if(typeof module!=='undefined')module.exports={feedback,undoFeedback,repeated}
+function preferences(project){
+ const allowed=['length','mode','tone','required','banned','style','color']
+ return Object.fromEntries(allowed.filter(k=>typeof project[k]==='string').map(k=>[k,project[k]]))
+}
+
+function assignment(profile,overrides={}){
+ if(!profile)return {...overrides}
+ return {...preferences(profile.preferences||{}),audience:profile.audience,
+  instructions:profile.instructions,...overrides,client:profile.id}
+}
+if(typeof module!=='undefined')module.exports={feedback,undoFeedback,repeated,preferences,assignment}

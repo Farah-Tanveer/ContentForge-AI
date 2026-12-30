@@ -10,3 +10,12 @@ assert.deepEqual(repeated(projects,'a',0,body).map(x=>x.title),['Project 2'])
 assert.deepEqual(repeated(projects,'',0,body),[])
 assert.deepEqual(repeated(projects,'b',0,'> '+body),[])
 assert.deepEqual(repeated(projects,'a',0,'short passage'),[])
+
+const {assignment,preferences}=require('./memory')
+const a={id:'a',preferences:preferences({length:'300',banned:'Alpha',references:'Private',body:'Private',provider:'Azure'})}
+const b={id:'b',preferences:{length:'500',banned:'Beta'}}
+assert.deepEqual(a.preferences,{length:'300',banned:'Alpha'})
+assert.equal(assignment(a,{length:'200'}).length,'200')
+assert.equal(assignment(a).length,'300')
+assert.equal(assignment(b).banned,'Beta')
+assert.deepEqual(assignment(null),{})

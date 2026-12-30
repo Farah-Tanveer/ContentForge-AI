@@ -145,7 +145,7 @@ $('client').onchange=()=>{
   return
  }
  const c=db.clients.find(x=>x.id===next)
- openProject({client:next,audience:c?.audience,instructions:c?.instructions},true)
+ openProject(assignment(c),true)
 }
 async function request(action,consent=false,content=body.value){
  const extra_edits=action==='write'&&!$('combine').hidden?
@@ -461,6 +461,19 @@ $('memory').onclick=()=>{
   $('dialog').append(row)
   button(row,label,fn)
  }
+ action('Save current writing and export defaults',()=>{
+  const settings=preferences({...brief(),style:$('style').value,color:$('color').value})
+  const summary=Object.entries(settings).map(([k,v])=>k+' · '+(v||'unset')).join('\n')
+  if(!confirm('Use these settings for new '+client.name+' projects?\n'+summary))return
+  db.clients[index]={...client,preferences:settings}
+  persist()
+  message('Saved future defaults',summary)
+ })
+ if(client.preferences)action('Clear writing and export defaults',()=>{
+  db.clients[index]={...client,preferences:null}
+  persist()
+  dialog.close()
+ })
  action('Apply to this project only',()=>{
   if(!note.value.trim())return note.focus()
   $('instructions').value=feedback(brief(),note.value).instructions
