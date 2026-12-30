@@ -100,7 +100,8 @@ function profile(c){
  if(audience===null)return
  const instructions=prompt('Writing guidelines',c?.instructions||'')
  if(instructions===null)return
- const item={name,audience,instructions,id:c?.id||crypto.randomUUID()}
+ const item={...c,name,audience,instructions,id:c?.id||crypto.randomUUID()}
+ if(c&&c.instructions!==instructions)item.history=[...(c.history||[]),c.instructions]
  db.clients=[item,...db.clients.filter(x=>x.id!==item.id)]
  persist()
  options($('client').value)
@@ -166,6 +167,7 @@ $('preview').onclick=()=>view(true)
 window.onresize=resize
 function update(dirty=true){
  selected=$('client').value
+ $('memory').hidden=!selected
  const version=++revision
  if(dirty)$('status').textContent='Unsaved'
  document.querySelector('h1').textContent=$('topic').value||'Untitled project'
@@ -422,4 +424,43 @@ $('media').onchange=async event=>{
   update()
  }catch{status.textContent='Transcription failed. Check the local server.'}
  finally{control.disabled=false}
+}
+
+$('memory').onclick=()=>{
+ const index=db.clients.findIndex(c=>c.id===selected)
+ if(index<0)return
+ const client=db.clients[index]
+ message(client.name,'Current project instructions stay separate from future client defaults. History checks run only on request and stay in this browser.')
+ const note=document.createElement('textarea')
+ note.placeholder='Feedback or revised guideline'
+ $('dialog').append(note)
+ function action(label,fn){
+  const row=document.createElement('div')
+  row.className='row'
+  $('dialog').append(row)
+  button(row,label,fn)
+ }
+ action('Apply to this project only',()=>{
+  if(!note.value.trim())return note.focus()
+  $('instructions').value=feedback(brief(),note.value).instructions
+  update()
+  dialog.close()
+ })
+ action('Save for future projects',()=>{
+  if(!note.value.trim())return note.focus()
+  db.clients[index]=feedback(client,note.value)
+  persist()
+  message('Updated future defaults',db.clients[index].instructions)
+ })
+ if(client.history?.length)action('Undo latest default change',()=>{
+  db.clients[index]=undoFeedback(client)
+  persist()
+  message('Restored defaults',db.clients[index].instructions)
+ })
+ action('Check for repeated passages',()=>{
+  const hits=repeated(db.projects,selected,id,body.value)
+  message('Same-client history',hits.length?
+   hits.map(x=>x.title+'\n“'+x.match+'”').join('\n\n'):
+   'No matching eight-word passages in other saved projects for this client. This does not cover external sources.')
+ })
 }
