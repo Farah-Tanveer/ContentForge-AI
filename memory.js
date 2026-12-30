@@ -13,12 +13,15 @@ function wordGroups(value){
  return new Set(words.slice(7).map((_,i)=>words.slice(i,i+8).join(' ')))
 }
 
+function priorProjects(projects,client,id){
+ return client?projects.filter(p=>p.client===client&&p.id!==id):[]
+}
+
 function repeated(projects,client,id,text){
  if(!client)return []
  const current=wordGroups(text)
  const hits=[]
- for(const p of projects){
-  if(p.client!==client||p.id===id)continue
+ for(const p of priorProjects(projects,client,id)){
   const match=Array.from(wordGroups(p.body)).find(group=>current.has(group))
   if(match)hits.push({title:p.topic,match})
  }
@@ -34,4 +37,4 @@ function assignment(profile,overrides={}){
  return {...preferences(profile.preferences||{}),audience:profile.audience,
   instructions:profile.instructions,...overrides,client:profile.id}
 }
-if(typeof module!=='undefined')module.exports={feedback,undoFeedback,repeated,preferences,assignment}
+if(typeof module!=='undefined')module.exports={feedback,undoFeedback,repeated,preferences,assignment,priorProjects}
