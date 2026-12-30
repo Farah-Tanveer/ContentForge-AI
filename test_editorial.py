@@ -21,6 +21,7 @@ class Editorial(unittest.TestCase):
 
     @patch("editorial.httpx.post")
     def test_consent(self, post):
-        result = pipeline.invoke({"brief": Brief(topic="Clouds", provider="Azure")})
+        result = pipeline.invoke({"brief": Brief(topic="Clouds", provider="Azure",
+                                                 audience="Students", length="100")})
         self.assertTrue(result["questions"])
         post.assert_not_called()

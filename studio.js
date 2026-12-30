@@ -275,6 +275,8 @@ $('generate').onclick=async()=>{
   view(false)
   update()
   $('paper').scrollTop=0
+  if(result.report?.warnings.length)
+   message(partial?'Check revised selection':'Check generated document',result.report.warnings.join('\n'))
   if(innerWidth<820)document.querySelector('article').scrollIntoView()
  }finally{
   $('generate').disabled=false
