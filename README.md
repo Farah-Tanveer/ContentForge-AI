@@ -17,3 +17,4 @@ For optional Azure OpenAI, set AZURE_OPENAI_ENDPOINT (https://RESOURCE.openai.az
 The six content labels guide prompting. Dedicated SEO, academic validation, automatic research, media transcription, client learning, production deployment and longitudinal evaluation remain roadmap work.
 
 Upload permitted SRT or WebVTT files under Sources & guidelines. Each parsed interval becomes a numbered source line. Search captions and select a result to insert a candidate before the current line. Check references again after editing source lines. Run node test_transcripts.cjs for parser tests.
+Research topic sends only the displayed search phrase to Europe PMC and English Wikipedia. Selected excerpts are saved with the project and included in approved Azure requests. Results are discovery leads. Check relevance, dates, licenses and underlying sources before use.

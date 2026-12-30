@@ -1,4 +1,8 @@
 *{box-sizing:border-box}
+#research{margin-bottom:14px;width:100%;color:var(--purple)}
+.source{border-top:1px solid var(--line);padding:16px 0}
+.source a{font-weight:600;color:var(--purple)}
+.source p{margin:8px 0;font-size:13px}
 :root{--purple:#6845e7;--line:#e5e5ed;--ink:#222334;--gray:#696d82}
 body{margin:0;background:#f6f7fb;color:var(--ink);font:14px "Segoe UI",sans-serif;display:flex}
 aside,section,article,header,dialog{background:white;border:1px solid var(--line)}

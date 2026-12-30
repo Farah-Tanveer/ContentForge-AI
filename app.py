@@ -4,12 +4,15 @@ from pathlib import Path
 from pydantic import ValidationError
 from editorial import export, inspect_sources, pipeline
 from forge import Brief, review
+from research import Search, research
 
 ROOT = Path(__file__).parent
 HOST = "127.0.0.1:8765"
 
 
 def run(data):
+    if data["action"] == "research":
+        return research(Search.model_validate(data))
     b = Brief.model_validate(data["brief"])
     if data["action"] == "export":
         return export(b, data.get("color"))

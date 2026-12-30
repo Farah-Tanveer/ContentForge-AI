@@ -17,6 +17,7 @@ document.querySelectorAll('[data-i]').forEach(el=>{
 const fields='mode topic audience tone length instructions references required banned body operation provider'.split(' ')
 const brief=()=>Object.fromEntries(fields.map(k=>[k,$(k).value]))
 const defaults=brief(), body=$('body'), dialog=document.querySelector('dialog')
+let evidence={}
 let db=JSON.parse(localStorage.getItem('forge1')||'{"projects":[],"clients":[]}'), id, previous, timer, revision=0
 function message(title,text=''){
  $('title').textContent=title
@@ -45,6 +46,7 @@ function openProject(p={},force=false){
  if(!force && $('status').textContent==='Unsaved' && !confirm('Discard unsaved changes?')) return
  dialog.close()
  id=p.id
+ evidence={...p.evidence}
  previous=undefined
  fields.forEach(k=>$(k).value=p[k]??defaults[k])
  $('provider').value='Local'
@@ -63,6 +65,8 @@ $('save').onclick=()=>{
  if(!$('topic').value.trim())return message('Add a title before saving')
  id ||= crypto.randomUUID()
  const project={...brief(),id,color:$('color').value,client:$('client').value,sample:!$('cover').hidden}
+ const lines=new Set(project.references.split('\n'))
+ project.evidence=Object.fromEntries(Object.entries(evidence).filter(([key])=>lines.has(key)))
  db.projects=[project,...db.projects.filter(p=>p.id!==id)]
  persist()
  $('status').textContent='Saved locally'
@@ -176,7 +180,7 @@ function update(dirty=true){
 }
 document.addEventListener('input',e=>{
  if(e.target.id==='topic')$('cover').hidden=true
- if(!['client','upload','query'].includes(e.target.id))update()
+ if(!dialog.contains(e.target)&&!['client','upload','query'].includes(e.target.id))update()
 })
 $('upload').onchange=async e=>{
  const version=revision
@@ -279,3 +283,58 @@ recent()
 openProject(db.projects[0]||{sample:true,topic:'Why the Ocean Glows at Night',audience:'Curious science enthusiasts',length:'120–150',
  instructions:'Open with a vivid scene. Explain bioluminescence in simple terms and end with a memorable image.',
  body:'> Opening shot · A quiet beach after sunset\n\nYou step into the water, and suddenly a thousand tiny blue lights scatter around your ankles. You take another step. It happens again.\n\nThere’s no flashlight, no neon sign, no trick of the camera. The ocean itself seems to be glowing.\n\n# A living light\n\nLook closer. That blue trail can come from tiny organisms called dinoflagellates. When a wave rolls over them, or your foot stirs the water, some of them respond with a brief flash of light.\n\n> Editor note · Verify the species and location before recording.\n\nScientists call this bioluminescence. It’s light made by a chemical reaction inside a living thing.\n\nNow imagine that wave again. What looked like one glowing ribbon was a crowd of tiny lights, each flickering for just a moment.'})
+
+function sourceCard(item,results){
+ const card=document.createElement('div')
+ card.className='source'
+ const link=document.createElement('a')
+ link.href=item.url
+ link.target='_blank'
+ link.rel='noopener noreferrer'
+ link.textContent=item.title
+ const p=document.createElement('p')
+ p.textContent=[item.journal,item.year,item.excerpt].filter(Boolean).join(' · ')
+ card.append(link,p)
+ results.append(card)
+ button(card,'Add to sources',e=>{
+  const ref=$('references')
+  const line=[item.title,item.authors,item.year,item.url,'Accessed '+item.accessed,item.excerpt].filter(Boolean).join(' | ')
+  const lines=ref.value?ref.value.split('\n'):[]
+  let index=lines.findIndex(l=>l.split(' | ').includes(item.url))
+  if(index<0){
+   index=lines.push(line)-1
+   ref.value=lines.join('\n')
+   evidence[line]=item
+   update()
+  }
+  e.currentTarget.textContent='In sources ['+(index+1)+']'
+  e.currentTarget.disabled=true
+ })
+}
+$('research').onclick=()=>{
+ message('Research topic','Only the search phrase goes to Wikipedia and Europe PMC. Use public keywords. Review excerpts before citing.')
+ const input=document.createElement('input')
+ input.maxLength=180
+ input.placeholder='Search phrase'
+ input.value=$('topic').value.slice(0,180)
+ const results=document.createElement('div')
+ $('dialog').append(input)
+ button($('dialog'),'Search public sources',async event=>{
+  const query=input.value.trim()
+  if(query.length<2){results.textContent='Enter at least two characters.';return}
+  const trigger=event.currentTarget
+  trigger.disabled=true
+  results.textContent='Searching…'
+  try{
+   const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'research',query})})
+   if(!response.ok)throw Error()
+   const {sources,warnings}=await response.json()
+   results.textContent=[...warnings,sources.length?'':'No excerpts found. Try different keywords.'].join('\n')
+   sources.forEach(item=>sourceCard(item,results))
+  }catch{results.textContent='Search unavailable. Check the studio server.'}
+  finally{trigger.disabled=false}
+ })
+ $('dialog').append(results)
+ input.focus()
+}
