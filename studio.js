@@ -92,6 +92,7 @@ $('save').onclick=()=>{
 }
 $('projects').onclick=()=>{
  message('Projects',db.projects.length?'':'Save your first project to see it here.')
+ button($('dialog'),'Backup & restore',backupPanel)
  db.projects.forEach(p=>{
   const row=document.createElement('div')
   row.className='row'
@@ -704,3 +705,111 @@ async function recoverJob(token,record){
 }
 for(const [token,record] of Object.entries(savedJobs()))recoverJob(token,record)
 
+
+async function backupKey(secret,salt){
+ const bytes=new TextEncoder().encode(secret)
+ const key=await crypto.subtle.importKey('raw',bytes,'PBKDF2',false,['deriveKey'])
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},
+  key,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+async function packBackup(workspace,secret){
+ const salt=crypto.getRandomValues(new Uint8Array(16))
+ const iv=crypto.getRandomValues(new Uint8Array(12))
+ const data=new TextEncoder().encode(JSON.stringify(workspace))
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await backupKey(secret,salt),data)
+ return new Blob(['CFB1',salt,iv,encrypted],{type:'application/octet-stream'})
+}
+async function unpackBackup(file,secret){
+ if(file.size>20000000||file.size<48)throw Error()
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ const decoder=new TextDecoder()
+ if(decoder.decode(bytes.slice(0,4))!=='CFB1')throw Error()
+ const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(20,32)},
+  await backupKey(secret,bytes.slice(4,20)),bytes.slice(32))
+ const data=JSON.parse(decoder.decode(decoded))
+ for(const group of [data.clients,data.projects]){
+  if(!Array.isArray(group)||new Set(group.map(x=>x.id)).size!==group.length||
+    group.some(x=>!x.id||typeof x.id!=='string'))throw Error()
+ }
+ for(const c of data.clients){
+  if([c.name,c.audience,c.instructions,...(c.history||[])].some(s=>typeof s!=='string'))throw Error()
+ }
+ for(const p of data.projects){
+  if(fields.some(k=>typeof p[k]!=='string')||!Array.isArray(p.pendingSources||[])||
+     (p.client&&!data.clients.some(c=>c.id===p.client)))throw Error()
+ }
+ return data
+}
+function mergeBackup(incoming){
+ const ids=new Map()
+ const clients=incoming.clients.map(c=>{
+  const copy=db.clients.some(x=>x.id===c.id)
+  const next=copy?crypto.randomUUID():c.id
+  ids.set(c.id,next)
+  return {...c,id:next,name:c.name+(copy?' (restored)':'')}
+ })
+ const projects=incoming.projects.map(p=>{
+  const copy=db.projects.some(x=>x.id===p.id)
+  return {...p,id:copy?crypto.randomUUID():p.id,client:ids.get(p.client)||'',
+   topic:p.topic+(copy?' (restored)':''),provider:'Local'}
+ })
+ return {projects:[...db.projects,...projects],clients:[...db.clients,...clients]}
+}
+function backupPanel(){
+ message('Backup & restore','Includes all saved projects, source text, clients and feedback in this browser. Unsaved edits, recordings, keys and jobs are excluded. Keep your passphrase safe. It cannot be recovered.')
+ const panel=$('dialog')
+ const pass=document.createElement('input')
+ pass.type='password'
+ pass.autocomplete='new-password'
+ pass.placeholder='Passphrase · at least 12 characters'
+ const file=document.createElement('input')
+ file.type='file'
+ file.accept='.forgebackup'
+ const status=document.createElement('p')
+ status.setAttribute('role','status')
+ panel.append(pass,status)
+ let busy=false
+ function action(label,execute){
+  const row=document.createElement('div')
+  row.className='row'
+  panel.append(row)
+  button(row,label,async()=>{
+   if(busy)return
+   if(pass.value.length<12){status.textContent='Enter at least 12 characters.';return}
+   busy=true
+   status.textContent='Working locally…'
+   try{await execute(pass.value)}
+   catch(e){status.textContent=e.name==='QuotaExceededError'?'Storage full. Existing projects are unchanged.':'Check your passphrase and backup file. No projects were changed.'}
+   finally{busy=false}
+  })
+ }
+ action('Download encrypted backup',async secret=>{
+  const blob=await packBackup(db,secret)
+  if(!dialog.open||!pass.isConnected)return
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob)
+  link.download='ContentForge-'+new Date().toISOString().slice(0,10)+'.forgebackup'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  status.textContent='Download started. Verify the backup before clearing this browser.'
+  pass.value=''
+ })
+ panel.append(file)
+ action('Restore as copies',async secret=>{
+  if(!file.files.length){status.textContent='Choose a backup file.';return}
+  const incoming=await unpackBackup(file.files[0],secret)
+  if(!dialog.open||!pass.isConnected)return
+  if(!confirm('Add '+incoming.projects.length+' saved projects and '+incoming.clients.length+' clients? Existing records will remain unchanged.')){
+   status.textContent='Restore cancelled.'
+   return
+  }
+  const merged=mergeBackup(incoming)
+  localStorage.setItem('forge1',JSON.stringify(merged))
+  db=merged
+  options(selected)
+  recent()
+  pass.value=''
+  status.textContent='Restored. Open Projects to review the imported copies.'
+ })
+ dialog.addEventListener('close',()=>{pass.value=''},{once:true})
+}
