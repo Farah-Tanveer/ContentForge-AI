@@ -269,9 +269,9 @@ $('export').onclick=async()=>{
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
-for(const [key,value] of Object.entries({heading:'# ',note:'> ',cite:'[1]'})){
+for(const [key,value] of Object.entries({heading:'# ',note:'> '})){
  $(key).onclick=()=>{
-  const pos=key==='cite'?body.selectionStart:body.value.lastIndexOf('\n',body.selectionStart-1)+1
+  const pos=body.value.lastIndexOf('\n',body.selectionStart-1)+1
   body.setRangeText(value,pos,pos,'end')
   body.focus()
   update()
@@ -337,4 +337,41 @@ $('research').onclick=()=>{
  })
  $('dialog').append(results)
  input.focus()
+}
+
+$('cite').onclick=()=>{
+ const pos=body.selectionEnd
+ const lines=$('references').value.split('\n')
+ message('Insert citation',lines.some(l=>l.trim())?'Choose a source to cite at the cursor.':'Add a source through Research topic or Sources & guidelines first.')
+ lines.forEach((line,i)=>{
+  if(!line.trim())return
+  const row=document.createElement('div')
+  row.className='row'
+  $('dialog').append(row)
+  button(row,'['+(i+1)+'] '+line.slice(0,140),()=>{
+   dialog.close()
+   body.setRangeText('['+(i+1)+']',pos,pos,'end')
+   body.focus()
+   update()
+  })
+ })
+}
+$('trace').onclick=()=>{
+ const lines=$('references').value.split('\n')
+ message('Evidence map','Links show source references only. Check each passage against the original before publication.')
+ for(const passage of body.value.split(/\n|(?<=[.!?])\s+(?=[A-Z])/)){
+  if(!passage.trim()||/^(#|>) /.test(passage))continue
+  const card=document.createElement('div')
+  card.className='source'
+  card.textContent=passage
+  const ids=new Set(Array.from(passage.matchAll(/\[(\d+)\]/g),m=>Number(m[1])))
+  if(!ids.size)card.textContent+='\nUncited · review needed'
+  for(const n of ids){
+   const source=lines[n-1]?.trim()
+   const p=document.createElement('p')
+   p.textContent='['+n+'] '+(source||'Missing source')
+   card.append(p)
+  }
+  $('dialog').append(card)
+ }
 }
