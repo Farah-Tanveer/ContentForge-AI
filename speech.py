@@ -29,11 +29,40 @@ def model():
                         cpu_threads=2)
 
 
+def samples(payload):
+    import av
+    import numpy as np
+    chunks = []
+    total = 0
+    resampler = av.AudioResampler(format="flt", layout="mono", rate=16000)
+    with av.open(io.BytesIO(payload), mode="r", options={"protocol_whitelist":"pipe"}) as container:
+        if container.format.name.split(",")[0] not in {
+            "wav", "mp3", "mov", "matroska", "ogg", "flac", "aac", "avi", "asf"
+        }:
+            raise ValueError("Unsupported recording format.")
+        from itertools import chain
+        for frame in chain(container.decode(audio=0), [None]):
+            if frame is not None:
+                frame.pts = None
+            for part in resampler.resample(frame):
+                total += part.samples
+                if total > 16000 * 60 * 30:
+                    raise ValueError("Recording exceeds 30 minutes.")
+                chunks.append(part.to_ndarray().reshape(-1))
+    return np.concatenate(chunks)
+
+
 def local(payload):
-    segments, _ = model().transcribe(io.BytesIO(payload), language="en", beam_size=1)
-    return [{"start": timestamp(s.start), "end": timestamp(s.end), "text": " ".join(s.text.split())}
-            for s in segments if 0 <= s.start < s.end and s.text.strip()
-            and timestamp(s.start) != timestamp(s.end)]
+    audio = samples(payload)
+    duration = len(audio) / 16000
+    segments, _ = model().transcribe(audio, language="en", beam_size=1)
+    cues = []
+    for segment in segments:
+        start, end = segment.start, min(segment.end, duration)
+        if 0 <= start < end and timestamp(start) != timestamp(end) and segment.text.strip():
+            cues.append(dict(start=timestamp(start), end=timestamp(end),
+                             text=" ".join(segment.text.split())))
+    return cues
 
 
 def transcribe(payload, approved_free=None):
