@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 #tasks:not(:empty){padding:12px 3% 0}
-.job{background:#eeebff;border-radius:10px;padding:8px 14px;display:flex;gap:10px;align-items:center;margin:5px 0;font-size:13px}
+.job{background:#eeebff;border-radius:10px;padding:8px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:5px 0;font-size:13px;overflow-wrap:anywhere}
 .job button{margin-left:auto;padding:6px 10px}
 .job.running{border-left:4px solid var(--purple)}
 .job.failed{background:#fff1d6}

@@ -99,6 +99,9 @@ $('projects').onclick=()=>{
   button(row,p.topic,()=>openProject(p))
   button(row,'Delete',()=>{
    if(!confirm('Delete this saved project?')) return
+   for(const [key,ticket] of Object.entries(savedJobs())){
+    if(ticket.project===p.id)discardJob(key)
+   }
    db.projects=db.projects.filter(x=>x.id!==p.id)
    if(id===p.id){
     id=undefined
@@ -585,6 +588,7 @@ $('similarity').onclick=async()=>{
  }
 }
 
+const recoveryRows=new Map()
 const jobNames={extract:'Importing document',research:'Searching sources',write:'Writing with Azure',
  originality:'Comparing passages',transcribe:'Transcribing recording'}
 async function controlJob(token,command){
@@ -595,9 +599,12 @@ async function controlJob(token,command){
 }
 async function background(path,options){
  const panel=dialog.open?$('dialog'):$('tasks')
+ const project=id, version=revision
  const ticket=await fetch(path==='/api'?'/jobs':path,options)
  if(!ticket.ok)return ticket
  const {token,kind}=await ticket.json()
+ const record={kind,project,start:Date.now()}
+ rememberJob(token,record)
  const row=document.createElement('div')
  const label=document.createElement('span')
  row.append(label)
@@ -616,14 +623,84 @@ async function background(path,options){
  try{
   for(;;){
    await new Promise(resolve=>setTimeout(resolve,450))
-   if(!dialog.open||!row.isConnected)$('tasks').append(row)
+   if(!row.isConnected)$('tasks').append(row)
    const data=await controlJob(token,'status')
    state=data.status
    draw()
    if(['running','queued'].includes(state))continue
-   await controlJob(token,'forget').catch(()=>{})
+   if(state==='completed'&&((kind==='research'&&(!panel.contains(row)||!dialog.open))||
+      (kind!=='research'&&version!==revision))){
+    recoverJob(token,record)
+    return Response.json({error:'Project changed. Review the separate job result.'},{status:409})
+   }
+   discardJob(token)
    if(state==='completed')return Response.json(data.result)
    return Response.json({error:data.error||'Job '+state+'. No changes applied.'},{status:409})
   }
+ }catch(error){
+  recoverJob(token,record)
+  throw error
  }finally{row.remove()}
 }
+
+function savedJobs(){
+ return JSON.parse(sessionStorage.getItem('forgeJobs')||'{}')
+}
+function rememberJob(token,record){
+ const entries=savedJobs()
+ if(record)entries[token]=record
+ else delete entries[token]
+ sessionStorage.setItem('forgeJobs',JSON.stringify(entries))
+}
+function discardJob(token){
+ recoveryRows.get(token)?.remove()
+ recoveryRows.delete(token)
+ rememberJob(token,null)
+ controlJob(token,'forget').catch(()=>{})
+}
+async function recoverJob(token,record){
+ const row=document.createElement('div')
+ recoveryRows.set(token,row)
+ row.className='job'
+ $('tasks').append(row)
+ const project=db.projects.find(p=>p.id===record.project)
+ const label=document.createElement('span')
+ row.append(label)
+ const title=(project?.topic||'Unassigned')+' · '+jobNames[record.kind]
+ function dismiss(){
+  discardJob(token)
+  row.remove()
+ }
+ button(row,'Cancel & clear',dismiss)
+ try{
+  while(row.isConnected){
+   if(!savedJobs()[token]){row.remove();return}
+   const {status,result,error}=await controlJob(token,'status')
+   if(!row.isConnected)return
+   label.textContent=title+' · '+status
+   if(status==='running'||status==='queued'){
+    await new Promise(resolve=>setTimeout(resolve,1000))
+    continue
+   }
+   row.replaceChildren(label)
+   if(status==='completed'){
+    button(row,'Download result',()=>{
+     const link=document.createElement('a')
+     link.download=record.kind+'-result.json'
+     link.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}))
+     link.click()
+     setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+    })
+   }else{
+    label.textContent+=' · '+(error||'No result available. Run again if needed.')
+   }
+   button(row,'Clear',dismiss)
+   return
+  }
+ }catch{
+  label.textContent=title+' · Connection lost'
+  button(row,'Reconnect',()=>{row.remove();recoverJob(token,record)})
+ }
+}
+for(const [token,record] of Object.entries(savedJobs()))recoverJob(token,record)
+
