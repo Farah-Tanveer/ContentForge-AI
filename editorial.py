@@ -4,6 +4,9 @@ import re
 import httpx
 from modes import outline
 from docx import Document
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.enum.text import WD_COLOR_INDEX
 from forge import local, parse, workflow, plan
 
@@ -77,10 +80,20 @@ def export(b, color, style="Sources", evidence=None):
         if block.kind == "heading":
             doc.add_heading(block.text, 1).runs[0].bold = True
         elif block.kind == "note":
-            run = doc.add_paragraph().add_run(block.text)
+            paragraph = doc.add_paragraph()
+            link = re.search(r" https://www\.youtube\.com/watch\?v=[\w-]{11}&t=\d+s$", block.text)
+            run = paragraph.add_run(block.text[:link.start()] if link else block.text)
             run.italic = True
             run.font.highlight_color = {"Yellow": WD_COLOR_INDEX.YELLOW,
                                         "Green": WD_COLOR_INDEX.BRIGHT_GREEN}.get(color)
+            if link:
+                url = link.group().strip()
+                node = OxmlElement("w:hyperlink")
+                node.set(qn("r:id"), paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True))
+                anchor = paragraph.add_run(" " + url)
+                anchor.underline = True
+                node.append(anchor._r)
+                paragraph._p.append(node)
         else:
             doc.add_paragraph(block.text)
     if entries:

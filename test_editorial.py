@@ -25,3 +25,9 @@ class Editorial(unittest.TestCase):
                                                  audience="Students", length="100")})
         self.assertTrue(result["questions"])
         post.assert_not_called()
+
+    def test_video_link(self):
+        url = "https://www.youtube.com/watch?v=abcdefgh123&t=63s"
+        b = Brief(topic="Example",body="> Clip candidate · Verify visuals " + url)
+        doc = Document(io.BytesIO(export(b, "Green")))
+        self.assertEqual(doc.paragraphs[1].hyperlinks[0].address, url)
