@@ -18,6 +18,7 @@ const fields='mode topic audience tone length instructions references required b
 const brief=()=>Object.fromEntries(fields.map(k=>[k,$(k).value]))
 const defaults=brief(), body=$('body'), dialog=document.querySelector('dialog')
 let evidence={}
+let lastSources='',pendingSources=[]
 for(const operation of ['Research','Feedback','Rewrite','Resize','Grammar']){
  const el=document.createElement('label')
  const box=document.createElement('input')
@@ -60,6 +61,8 @@ function openProject(p={},force=false){
  evidence={...p.evidence}
  previous=undefined
  fields.forEach(k=>$(k).value=p[k]??defaults[k])
+ lastSources=$('references').value
+ pendingSources=p.pendingSources||[]
  $('provider').value='Local'
  $('color').value=p.color||'Yellow'
  $('style').value=p.style||'Sources'
@@ -79,6 +82,7 @@ $('save').onclick=()=>{
  const project={...brief(),id,color:$('color').value,client:$('client').value,sample:!$('cover').hidden}
  const lines=new Set(project.references.split('\n'))
  project.style=$('style').value
+ project.pendingSources=pendingSources
  project.evidence=Object.fromEntries(Object.entries(evidence).filter(([key])=>lines.has(key)))
  db.projects=[project,...db.projects.filter(p=>p.id!==id)]
  persist()
@@ -178,6 +182,10 @@ $('editor').onclick=()=>view(false)
 $('preview').onclick=()=>view(true)
 window.onresize=resize
 function update(dirty=true){
+ const sources=$('references').value
+ pendingSources=changedCitations(body.value,lastSources,sources,pendingSources)
+ lastSources=sources
+ $('sourceAlert').hidden=!pendingSources.length
  selected=$('client').value
  $('memory').hidden=!selected
  const version=++revision
@@ -306,6 +314,7 @@ $('copy').onclick=async()=>{
  message('Copied to clipboard')
 }
 $('export').onclick=async()=>{
+ if(pendingSources.length)return $('trace').click()
  const link=document.createElement('a')
  link.href=URL.createObjectURL(await request('export'))
  link.download=($('topic').value||'ContentForge')+'.docx'
@@ -399,11 +408,17 @@ $('cite').onclick=()=>{
   })
  })
 }
+$('sourceAlert').onclick=()=>$('trace').click()
 $('trace').onclick=()=>{
  const lines=$('references').value.split('\n')
  message('Evidence map','Links show source references only. Check each passage against the original before publication.')
+ if(pendingSources.length){
+  const warning=document.createElement('p')
+  warning.textContent='Changed or missing sources: '+pendingSources.map(n=>'['+n+']').join(', ')+'. Review the links below before export.'
+  $('dialog').append(warning)
+ }
  for(const passage of body.value.split(/\n|(?<=[.!?])\s+(?=[A-Z])/)){
-  if(!passage.trim()||/^(#|>) /.test(passage))continue
+  if(!passage.trim()||(/^(#|>) /.test(passage)&&!citationsIn(passage).size))continue
   const card=document.createElement('div')
   card.className='source'
   card.textContent=passage
@@ -416,6 +431,13 @@ $('trace').onclick=()=>{
    card.append(p)
   }
   $('dialog').append(card)
+ }
+ if(pendingSources.length&&pendingSources.every(n=>lines[n-1]?.trim())){
+  button($('dialog'),'I reviewed the changed links',()=>{
+   pendingSources=[]
+   dialog.close()
+   update()
+  })
  }
 }
 

@@ -33,6 +33,15 @@ async function test(){
   const download=page.waitForEvent('download')
   await page.click('#export')
   assert.equal(await (await download).failure(),null)
+  const refs=await page.inputValue('#references')
+  await page.fill('#references',refs.split('\n').reverse().join('\n'))
+  await page.click('#save')
+  await page.reload()
+  await page.click('#export')
+  assert.match(await page.innerText('#dialog'),/Changed or missing sources: \[2\]/)
+  await page.getByText('I reviewed the changed links').click()
+  assert.equal(await page.isVisible('#sourceAlert'),false)
+  await page.click('summary')
   await page.fill('#body','teh left. teh middle. teh right.')
   await page.selectOption('#operation','Grammar')
   await page.selectOption('#scope','Selection only')
@@ -49,7 +58,7 @@ async function test(){
    assert.match(await page.inputValue('#references'),/00:00:.* --> .*ocean/i)
   }
   assert.deepEqual(errors,[])
-  console.log('Research, source selection, citation persistence and evidence map passed')
+  console.log('Research, citations, changed links, Word export and selective edits passed')
  } finally {await browser.close()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

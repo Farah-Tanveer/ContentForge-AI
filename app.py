@@ -44,6 +44,7 @@ class Handler(BaseHTTPRequestHandler):
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
                  "/memory.js": ("memory.js", "text/javascript; charset=utf-8"),
+                 "/source_review.js": ("source_review.js", "text/javascript; charset=utf-8"),
                  "/transcripts.js": ("transcripts.js", "text/javascript; charset=utf-8"),
                  "/style.css": ("style.css", "text/css"),
                  "/sea.svg": ("sea.svg", "image/svg+xml")}

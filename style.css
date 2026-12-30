@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+#sourceAlert{background:#fff1d6;color:#834c00;margin-bottom:14px;width:100%}
 #additional input{width:auto}
 #additional label{margin:5px 0}
 #research,#memory{margin-bottom:14px;width:100%;color:var(--purple)}
