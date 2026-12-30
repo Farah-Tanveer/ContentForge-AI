@@ -44,7 +44,7 @@ def count(body):
 
 
 def bounds(value):
-    match = re.fullmatch(r"(\d+)(?:\s*(-|–|±|\+/-)\s*(\d+))?", value)
+    match = re.fullmatch(r"(\d{1,6})(?:\s*(-|–|±|\+/-)\s*(\d{1,6}))?", value)
     if not match:
         return
     n, op, m = match.groups()
@@ -68,13 +68,33 @@ def questions(b):
             b.mode = modes[0].title()
     if not b.topic.strip():
         issues.append("Add a topic.")
+    if b.operation == "Draft" and "script" in b.mode.lower():
+        if not b.audience.strip():
+            issues.append("Specify the intended audience.")
+        if not b.length.strip():
+            issues.append("Set a narration target or range.")
+    if b.operation in ("Draft", "Research", "Rewrite", "Feedback"):
+        request = b.topic + " " + b.instructions
+        if b.mode == "Academic writing" and re.search(
+                r"\b(results?|findings|experiment|manuscript)\b", request, re.I
+        ) and not b.references.strip():
+            issues.append("Supply study data or request an outline without empirical claims.")
+        if any(re.fullmatch(r"https?://(?:www\.|m\.)?(?:youtube\.com|youtu\.be)/\S+",
+                            line.strip(), re.I) for line in b.references.splitlines()):
+            issues.append("A video URL alone is inaccessible. Replace it with permitted captions or remove it to continue independently.")
+        if re.search(r"\b(?:no|avoid|without)\s+bold\b", b.instructions, re.I) and re.search(
+                r"\b(?:use|require|apply)\s+bold\b", b.instructions, re.I):
+            issues.append("Choose either bold or plain text and remove the conflicting instruction.")
     if b.operation != "Draft" and not b.body:
         issues.append("Provide text to edit or review.")
     if b.length and not bounds(b.length):
         issues.append("Use 500, 450-550 or 500±50 (1 to 50,000 words).")
     if phrases(b.required) & phrases(b.banned):
         issues.append("Remove overlapping required and prohibited phrases.")
-    for target in re.findall(r"(\d+)\s*words?\b", b.instructions):
+    targets = re.findall(r"(?<![-–\d])(\d{1,6})\s*words?\b", b.instructions, re.I)
+    if len(set(targets)) > 1:
+        issues.append("Choose one word target or specify a range in Word target.")
+    for target in targets:
         limits = bounds(b.length)
         if limits and not limits[0] <= int(target) <= limits[1]:
             issues.append("Resolve conflicting word targets.")

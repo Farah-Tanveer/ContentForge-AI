@@ -14,7 +14,7 @@ class Tests(unittest.TestCase):
 
     def test_route(self):
         for mode in ["Blog","Script","Article"]:
-            b = Brief(mode="Auto", topic=f"{mode} about rain")
+            b = Brief(mode="Auto", topic=f"{mode} about rain", audience="Students", length="150")
             self.assertEqual(workflow().invoke({"brief": b})["brief"].mode, mode)
 
     def test_preserve(self):
@@ -30,3 +30,20 @@ class Tests(unittest.TestCase):
             b.length, b.instructions, b.references = "2", "Clarify", "Source"
             result = workflow(lambda brief: "Updated passage").invoke({"brief": b})
             self.assertEqual(result["body"], "Updated passage")
+
+    def test_script_clarifications(self):
+        brief = Brief(topic="Rain", instructions="Use bold headings. Avoid bold text.")
+        result = workflow(self.fail).invoke({"brief":brief})
+        self.assertEqual(len(result["questions"]),3)
+
+    def test_academic_and_video_boundaries(self):
+        for brief in [Brief(topic="Study findings",mode="Academic writing"),
+                      Brief(topic="Waves",mode="Blog",references="https://youtu.be/example")]:
+            self.assertTrue(workflow(self.fail).invoke({"brief":brief})["questions"])
+
+    def test_narration(self):
+        body = "# Opening\n> Source [2]\n" + "wave " * 100
+        self.assertEqual(count(body),100)
+        brief = Brief(topic="Waves", audience="Viewers", length="100")
+        result = workflow(lambda _: body).invoke({"brief":brief})
+        self.assertFalse(result["report"]["warnings"])

@@ -24,7 +24,8 @@ def run(data):
         result["warnings"] += inspect_sources(b.body, b.references)
         return result
     result = pipeline.invoke({"brief": b})
-    return {"questions": result["questions"], "body": result.get("body")}
+    return {"questions": result["questions"], "body": result.get("body"),
+            "report": result.get("report")}
 
 
 class Handler(BaseHTTPRequestHandler):
