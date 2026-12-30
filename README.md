@@ -59,3 +59,7 @@ The native and Compose servers run one local queue per instance. Research, docum
 POST /jobs with a JSON action or /transcribe with a recording returns 202 and an opaque job token. POST /control with that token and command status, cancel or forget. Treat tokens as confidential. SQLite records only a token digest, action, status and update time in private/jobs.sqlite (temporary storage in Compose). Content stays in memory. Finished records are forgotten after delivery or expire after 15 minutes plus up to one minute of cleanup delay. Restart interrupts outstanding jobs and discards results without replaying them. This is single-user local processing. Do not run multiple server instances against the same database.
 
 Run python -m unittest test_jobs and node test_jobs.cjs with the local studio running for cancellation and isolation tests.
+
+### Recovery after reload
+
+In the same tab, the browser keeps pending tokens, job kinds, project IDs and start times in sessionStorage. Reloading reconnects to the original job without resubmitting. Results from a reloaded or changed project are offered as a separate JSON download and never automatically merged into the current draft. Clear removes the ticket and asks the server to delete the result. The downloaded file may contain client data. Closing the tab can lose access. Restarting the server, clearing storage, or expiry does not trigger another provider request.
