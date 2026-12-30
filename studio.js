@@ -534,3 +534,52 @@ $('memory').onclick=()=>{
    'No matching eight-word passages in other saved projects for this client. This does not cover external sources.')
  })
 }
+
+$('similarity').onclick=async()=>{
+ const version=revision
+ const control=$('similarity')
+ control.disabled=true
+ control.lastChild.textContent='Comparing passages…'
+ try{
+  const report=await request('originality')
+  if(version!==revision)return
+  const scope=report.semantic?
+   'Local MiniLM cosine similarity ≥ '+report.threshold+' and exact eight-word matches.':
+   'Semantic model unavailable. Only exact eight-word matches checked.'
+  message('Originality review',scope+'\n\n'+report.draftCount+' draft passages · '+report.sourceCount+
+   ' source passages · '+report.total+' matches'+(report.total>20?' (top 20 shown)':'')+
+   '\nSupplied sources only. Passages under five words, headings and editor notes are excluded. Similarity alone cannot establish plagiarism.')
+  for(const hit of report.matches){
+   const card=document.createElement('div')
+   card.className='match'
+   const title=document.createElement('strong')
+   title.textContent=hit.exact?'Exact overlap':'Possible paraphrase · cosine '+hit.cosine
+   card.append(title)
+   for(const text of ['Draft line '+hit.line+' · '+hit.draft,'Source ['+hit.source+'] · '+hit.original]){
+    const p=document.createElement('p')
+    p.textContent=text
+    card.append(p)
+   }
+   if(hit.url){
+    const link=document.createElement('a')
+    link.href=hit.url
+    link.target='_blank'
+    link.rel='noopener noreferrer'
+    link.textContent='Open source'
+    card.append(link)
+   }
+   button(card,'Review draft line',()=>{
+    dialog.close()
+    view(false)
+    const lines=body.value.split('\n')
+    const start=lines.slice(0,hit.line-1).reduce((n,line)=>n+line.length+1,0)
+    body.focus()
+    body.setSelectionRange(start,start+lines[hit.line-1].length)
+   })
+   $('dialog').append(card)
+  }
+ }finally{
+  control.disabled=false
+  control.lastChild.textContent='Check originality'
+ }
+}
