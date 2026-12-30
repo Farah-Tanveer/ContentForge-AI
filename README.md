@@ -63,3 +63,9 @@ Run python -m unittest test_jobs and node test_jobs.cjs with the local studio ru
 ### Recovery after reload
 
 In the same tab, the browser keeps pending tokens, job kinds, project IDs and start times in sessionStorage. Reloading reconnects to the original job without resubmitting. Results from a reloaded or changed project are offered as a separate JSON download and never automatically merged into the current draft. Clear removes the ticket and asks the server to delete the result. The downloaded file may contain client data. Closing the tab can lose access. Restarting the server, clearing storage, or expiry does not trigger another provider request.
+
+## Encrypted local backup
+
+In Projects → Backup & restore, enter a long, unique passphrase and download the .forgebackup file. This snapshots the browser's saved workspace including all client profiles, feedback, imported source text and projects. The browser uses Web Crypto AES-GCM with a fresh salt and IV and a PBKDF2-SHA256 derived key. There is no passphrase recovery. Files, models, unsaved edits, job tickets and environment secrets are excluded. Backups are separate from the original unencrypted browser storage.
+
+Restore trusted backups in the same panel. Existing IDs are remapped on conflict and restored client-project relationships are preserved. The import is a single browser storage write subject to quota. Delete obsolete backup files separately. Run node test_backup.cjs for a synthetic restore drill.
