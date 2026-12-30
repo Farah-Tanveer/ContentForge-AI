@@ -51,3 +51,11 @@ Under Find clips, an optional matching YouTube link lets you review an existing 
 Install requirements-semantic.txt and download tokenizer.json and onnx/model_quint8_avx2.onnx from the sentence-transformers/all-MiniLM-L6-v2 repository under private/minilm (or set FORGE_MINILM_DIR). Model files stay outside Git. This optional CPU build targets AVX2. Set TEST_MINILM=1 to include real inference in python -m unittest, then run node test_similarity.cjs with Chrome and playwright-core.
 
 Choose Check originality for the current document and supplied sources. No internet search, external plagiarism service, other projects or retained embeddings are involved. Compare up to 320 passages per side, five or more words, using 70-word windows and a 256-token model limit. Cosine ≥ 0.74 is an initial review threshold, not a calibrated probability. Related topics can match, and short, translated or heavily paraphrased material can be missed. Without the optional model (including default Docker), the report explicitly limits coverage to exact eight-word overlaps.
+
+## Background processing
+
+The native and Compose servers run one local queue per instance. Research, document extraction, transcription, semantic matching and Azure generation run in separate child processes. Up to two execute at once, with eight outstanding requests maximum and a 15-minute execution timeout. Live counts, local templates and export remain immediate. Cancel stops local work and discards the result. A provider may have received or charged for a request before cancellation. No automatic provider retries.
+
+POST /jobs with a JSON action or /transcribe with a recording returns 202 and an opaque job token. POST /control with that token and command status, cancel or forget. Treat tokens as confidential. SQLite records only a token digest, action, status and update time in private/jobs.sqlite (temporary storage in Compose). Content stays in memory. Finished records are forgotten after delivery or expire after 15 minutes plus up to one minute of cleanup delay. Restart interrupts outstanding jobs and discards results without replaying them. This is single-user local processing. Do not run multiple server instances against the same database.
+
+Run python -m unittest test_jobs and node test_jobs.cjs with the local studio running for cancellation and isolation tests.

@@ -156,7 +156,8 @@ $('client').onchange=()=>{
 async function request(action,consent=false,content=body.value){
  const extra_edits=action==='write'&&!$('combine').hidden?
   Array.from(document.querySelectorAll('#additional input:checked'),el=>el.value):[]
- const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+ const send=action==='originality'||(action==='write'&&$('provider').value==='Azure')?background:fetch
+ const response=await send('/api',{method:'POST',headers:{'Content-Type':'application/json'},
  body:JSON.stringify({action,brief:{...brief(),body:content,consent,extra_edits},color:$('color').value,
   style:$('style').value,evidence:action==='export'&&$('style').value!=='Sources'?evidence:undefined})})
  if(!response.ok)throw Error((await response.json()).error)
@@ -226,7 +227,7 @@ $('upload').onchange=async e=>{
    reader.onerror=()=>reject(reader.error)
    reader.readAsDataURL(f)
   })
-  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await background('/api',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({action:'extract',name:f.name,payload})})
   const result=await response.json()
   if(!response.ok)throw Error(result.error)
@@ -392,9 +393,9 @@ $('research').onclick=()=>{
   trigger.disabled=true
   results.textContent='Searching…'
   try{
-   const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+   const response=await background('/api',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({action:'research',query})})
-   if(!response.ok)throw Error()
+   if(!response.ok){results.textContent=(await response.json()).error;return}
    const {sources,warnings}=await response.json()
    results.textContent=[...warnings,sources.length?'':'No excerpts found. Try different keywords.'].join('\n')
    sources.forEach(item=>sourceCard(item,results))
@@ -467,7 +468,7 @@ $('media').onchange=async event=>{
  control.disabled=true
  status.textContent='Transcribing locally…'
  try{
-  const response=await fetch('/transcribe',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file})
+  const response=await background('/transcribe',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file})
   const data=await response.json()
   if(version!==revision){
    status.textContent='Project changed. Transcript discarded. Import again.'
@@ -582,4 +583,47 @@ $('similarity').onclick=async()=>{
   control.disabled=false
   control.lastChild.textContent='Check originality'
  }
+}
+
+const jobNames={extract:'Importing document',research:'Searching sources',write:'Writing with Azure',
+ originality:'Comparing passages',transcribe:'Transcribing recording'}
+async function controlJob(token,command){
+ const response=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({token,command})})
+ if(!response.ok)throw Error('Could not reach the job queue.')
+ return response.json()
+}
+async function background(path,options){
+ const panel=dialog.open?$('dialog'):$('tasks')
+ const ticket=await fetch(path==='/api'?'/jobs':path,options)
+ if(!ticket.ok)return ticket
+ const {token,kind}=await ticket.json()
+ const row=document.createElement('div')
+ const label=document.createElement('span')
+ row.append(label)
+ panel.append(row)
+ const start=Date.now()
+ let state='queued'
+ function draw(){
+  row.className='job '+state
+  label.textContent=jobNames[kind]+' · '+state+' · '+Math.round((Date.now()-start)/1000)+'s'
+ }
+ draw()
+ button(row,'Cancel',async e=>{
+  e.currentTarget.disabled=true
+  await controlJob(token,'cancel')
+ })
+ try{
+  for(;;){
+   await new Promise(resolve=>setTimeout(resolve,450))
+   if(!dialog.open||!row.isConnected)$('tasks').append(row)
+   const data=await controlJob(token,'status')
+   state=data.status
+   draw()
+   if(['running','queued'].includes(state))continue
+   await controlJob(token,'forget').catch(()=>{})
+   if(state==='completed')return Response.json(data.result)
+   return Response.json({error:data.error||'Job '+state+'. No changes applied.'},{status:409})
+  }
+ }finally{row.remove()}
 }

@@ -1,4 +1,9 @@
 *{box-sizing:border-box}
+#tasks:not(:empty){padding:12px 3% 0}
+.job{background:#eeebff;border-radius:10px;padding:8px 14px;display:flex;gap:10px;align-items:center;margin:5px 0;font-size:13px}
+.job button{margin-left:auto;padding:6px 10px}
+.job.running{border-left:4px solid var(--purple)}
+.job.failed{background:#fff1d6}
 #similarity{width:100%;color:var(--purple);margin-bottom:14px}
 .match{border-top:1px solid var(--line);padding:16px 0;font-size:13px}
 .match strong{color:var(--purple)}
