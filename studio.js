@@ -189,7 +189,23 @@ $('upload').onchange=async e=>{
  const version=revision
  const files=[...e.target.files]
  if(files.reduce((n,f)=>n+f.size,0)>500000)return message('Choose less than 500 KB of text')
- const text=await Promise.all(files.map(f=>f.text()))
+ const skipped=[]
+ e.target.value=''
+ const text=await Promise.all(files.map(async f=>{
+  if(!/\.(pdf|docx)$/i.test(f.name))return f.text()
+  const payload=await new Promise((resolve,reject)=>{
+   const reader=new FileReader()
+   reader.onload=()=>resolve(reader.result.split(',')[1])
+   reader.onerror=()=>reject(reader.error)
+   reader.readAsDataURL(f)
+  })
+  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'extract',name:f.name,payload})})
+  const result=await response.json()
+  if(!response.ok)throw Error(result.error)
+  if(result.skipped.length)skipped.push(f.name+' · '+result.skipped.join(', '))
+  return result.text
+ }))
  if(version!==revision)return
  const lines=text.map((value,i)=>{
   if(!/\.(srt|vtt)$/i.test(files[i].name))return value
@@ -198,7 +214,7 @@ $('upload').onchange=async e=>{
   return cues.map(c=>files[i].name+' | '+c.start+' --> '+c.end+' | '+c.quote).join('\n')
  })
  $('references').value=[$('references').value,...lines].filter(Boolean).join('\n')
- e.target.value=''
+ if(skipped.length)message('Pages without readable text',skipped.join('\n'))
  update()
 }
 $('find').onclick=()=>{
