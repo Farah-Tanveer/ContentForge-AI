@@ -13,6 +13,10 @@ HOST = "127.0.0.1:8766" if CONTAINER else "127.0.0.1:8765"
 
 
 def run(data):
+    if not CONTAINER and data["action"] in ("clientBrief","clientDocument"):
+        if data["action"] == "clientBrief":
+            return json.loads((ROOT/"private/first.json").read_text(encoding="utf8"))
+        return (ROOT/"private/first.docx").read_bytes()
     b = Brief.model_validate(data["brief"])
     if data["action"] == "export":
         return export(b, data.get("color"), data.get("style", "Sources"), data.get("evidence"))

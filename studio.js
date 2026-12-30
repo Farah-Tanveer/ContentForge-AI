@@ -177,9 +177,33 @@ function view(preview){
   const tag=line.startsWith('# ')?'h3':line.startsWith('> ')?'blockquote':'div'
   const el=document.createElement(tag)
   el.textContent=tag==='div'?line||' ':line.slice(2)
-  $('render').append(el)
+    if(currentBrief && $('topic').value===currentBrief.topic){
+     const pattern=new RegExp('\\b('+currentBrief.exercises.join('|')+'|[A-Z]{3,})\\b','g')
+     const parts=el.textContent.split(pattern)
+     el.replaceChildren()
+     parts.forEach((part,i)=>{
+      if(i%2===0)el.append(part)
+      else{
+       const mark=document.createElement('mark')
+       mark.textContent=part
+       mark.className=currentBrief.exercises.includes(part)?'exercise':'power'
+       el.append(mark)
+      }
+     })
+    }
+    $('render').append(el)
  }
  else resize()
+ $('jumps')?.remove()
+ if(preview&&currentBrief&&$('topic').value===currentBrief.topic){
+  const nav=document.createElement('div')
+  nav.id='jumps'
+  for(const name of currentBrief.exercises){
+   const target=Array.from($('render').querySelectorAll('mark')).find(el=>el.textContent===name)
+   if(target)button(nav,name,()=>target.scrollIntoView({behavior:'smooth',block:'center'}))
+  }
+  $('render').before(nav)
+ }
 }
 function resize(){
  body.style.height='auto'
@@ -210,6 +234,7 @@ function update(dirty=true){
   const result=await request('check')
   if(version!==revision)return
   $('words').textContent=result.words+' words'
+  $('words').classList.toggle('met',String(result.words)===$('length').value)
   $('time').textContent=Math.ceil(result.words/145)+' min read'
  },220)
 }
@@ -335,7 +360,9 @@ $('copy').onclick=async()=>{
 $('export').onclick=async()=>{
  if(pendingSources.length)return $('trace').click()
  const link=document.createElement('a')
- link.href=URL.createObjectURL(await request('export'))
+ const ready=currentBrief&&body.value===currentBrief.body&&$('topic').value===currentBrief.topic
+ if(!ready&&currentBrief&&$('topic').value===currentBrief.topic&&!confirm('This draft has changed. Export the edited text with standard formatting instead of the original highlighted client document?'))return
+ link.href=URL.createObjectURL(ready?await clientFile('clientDocument'):await request('export'))
  link.download=($('topic').value||'ContentForge')+'.docx'
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
@@ -839,4 +866,38 @@ function backupPanel(){
   status.textContent='Restored. Open Projects to review the imported copies.'
  })
  dialog.addEventListener('close',()=>{pass.value=''},{once:true})
+}
+
+let currentBrief=null
+async function clientFile(action){
+ const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})
+ if(!response.ok)throw Error('Client files unavailable in this installation.')
+ return action==='clientBrief'?response.json():response.blob()
+}
+const progress=document.createElement('div')
+progress.id='progress'
+$('paper').before(progress)
+$('paper').addEventListener('scroll',()=>{
+ const paper=$('paper')
+ progress.style.setProperty('--position',100*paper.scrollTop/Math.max(1,paper.scrollHeight-paper.clientHeight)+'%')
+})
+async function loadFirst(){
+ const project=await clientFile('clientBrief')
+ if($('status').textContent==='Unsaved'&&!confirm('Open the original client script and discard unsaved edits?'))return
+ currentBrief=project
+ const client='studio-first'
+ if(!db.clients.some(c=>c.id===client))db.clients.push({id:client,name:project.clientName,audience:project.audience,instructions:project.instructions})
+ openProject({...project,client},true)
+ view(true)
+ $('status').textContent='Client draft'
+ $('words').classList.add('met')
+ $('paper').scrollTop=0
+}
+if(location.hash==='#client'){
+ const b=document.createElement('button')
+ b.id='briefLink'
+ b.textContent='Open client script'
+ b.onclick=loadFirst
+ $('new').after(b)
+ loadFirst()
 }
