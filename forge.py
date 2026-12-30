@@ -17,7 +17,8 @@ class Brief(BaseModel):
     banned: str = ""
     provider: Literal["Local", "Azure"] = "Local"
     consent: bool = False
-    operation: Literal["Draft", "Review", "Grammar", "Rewrite", "Format"] = "Draft"
+    operation: Literal["Draft", "Review", "Grammar", "Rewrite", "Format",
+                       "Resize", "Feedback", "Research"] = "Draft"
     body: str = Field(default="", max_length=100000)
 
 
@@ -78,7 +79,15 @@ def questions(b):
         if limits and not limits[0] <= int(target) <= limits[1]:
             issues.append("Resolve conflicting word targets.")
             break
-    if b.provider == "Azure" and not b.consent and b.operation in ("Draft","Grammar","Rewrite"):
+    if b.operation in ("Resize", "Feedback", "Research") and b.provider != "Azure":
+        issues.append("This revision requires an Azure deployment. Local templates cannot perform it.")
+    if b.operation == "Resize" and not b.length:
+        issues.append("Specify the target length for the text being revised.")
+    if b.operation == "Feedback" and not b.instructions.strip():
+        issues.append("Enter the feedback in Instructions.")
+    if b.operation == "Research" and not b.references.strip():
+        issues.append("Use Research topic to select supporting sources first.")
+    if b.provider == "Azure" and not b.consent and b.operation not in ("Review", "Format"):
         issues.append("Approve this Azure request or switch to Local.")
     return issues
 
