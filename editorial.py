@@ -23,6 +23,11 @@ def write(b):
         "Never invent sources, timestamps, research findings or credentials. Flag evidence gaps in notes. "
         "Grammar means correct only errors, preserving all meaning and structure. "
         "Rewrite means follow the requested changes. Draft means create a complete new piece. "
+        "For all revisions return only the revised supplied body, which may be a fragment. "
+        "Resize means expand or shorten to the target without changing facts. "
+        "Feedback means apply only the requested corrections from instructions. "
+        "Research means update only claims supported by the supplied evidence, cite source lines, "
+        "preserve unrelated wording and flag conflicting or insufficient evidence. "
         "Length counts narration only. For scripts include a hook, sections and close."
     )
     response = httpx.post(endpoint + "/openai/v1/chat/completions",

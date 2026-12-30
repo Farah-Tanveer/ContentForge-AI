@@ -46,6 +46,7 @@ function openProject(p={},force=false){
  if(!force && $('status').textContent==='Unsaved' && !confirm('Discard unsaved changes?')) return
  dialog.close()
  id=p.id
+ $('scope').selectedIndex=0
  $('mediaStatus').textContent=''
  evidence={...p.evidence}
  previous=undefined
@@ -137,9 +138,9 @@ $('client').onchange=()=>{
  const c=db.clients.find(x=>x.id===next)
  openProject({client:next,audience:c?.audience,instructions:c?.instructions},true)
 }
-async function request(action,consent=false){
+async function request(action,consent=false,content=body.value){
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({action,brief:{...brief(),consent},color:$('color').value,
+ body:JSON.stringify({action,brief:{...brief(),body:content,consent},color:$('color').value,
   style:$('style').value,evidence:action==='export'&&$('style').value!=='Sources'?evidence:undefined})})
  if(!response.ok)throw Error((await response.json()).error)
  return action==='export'?response.blob():response.json()
@@ -173,7 +174,8 @@ function update(dirty=true){
  document.querySelector('h1').textContent=$('topic').value||'Untitled project'
  $('undo').disabled=previous===undefined
  const op=$('operation').value
- $('generate').lastChild.textContent={Draft:'Generate draft',Review:'Run checks',Format:'Export DOCX',Grammar:'Correct grammar',Rewrite:'Rewrite text'}[op]
+ $('scopeLabel').hidden=['Draft','Review','Format'].includes(op)
+ $('generate').lastChild.textContent={Draft:'Generate draft',Review:'Run checks',Format:'Export DOCX',Grammar:'Correct grammar',Rewrite:'Rewrite text',Resize:'Adjust length',Feedback:'Apply feedback',Research:'Update from sources'}[op]
  $('hint').textContent=['Review','Format'].includes(op)?'Runs locally':$('provider').value==='Azure'?'Requires approval for each request':op==='Draft'?'Local starter template · No AI calls':'Limited local substitutions'
  resize()
  clearTimeout(timer)
@@ -255,16 +257,21 @@ $('generate').onclick=async()=>{
  if(op==='Review')return $('checks').click()
  if(op==='Format')return $('export').click()
  const cloud=$('provider').value==='Azure'
+ const partial=!$('scopeLabel').hidden&&$('scope').selectedIndex===1
+ const start=body.selectionStart,end=body.selectionEnd
+ if(partial&&(body.hidden||start===end))return message('Select a passage in the editor first')
+ if(!cloud&&['Resize','Feedback','Research'].includes(op))return message('Azure required','These revisions need a configured Azure deployment.')
  if(cloud&&!confirm('Send this brief, draft and all references to your Azure deployment for one potentially billable request?'))return
  const version=revision
  $('generate').disabled=true
  $('generate').lastChild.textContent='Writing…'
  try{
-  const result=await request('write',cloud)
+  const result=await request('write',cloud,partial?body.value.slice(start,end):body.value)
   if(version!==revision)return message('The brief changed. Run again to apply changes.')
   if(result.questions.length)return message('Before writing',result.questions.join('\n'))
   previous=body.value
-  body.value=result.body
+  if(partial)body.setRangeText(result.body,start,end,'select')
+  else body.value=result.body
   view(false)
   update()
   $('paper').scrollTop=0

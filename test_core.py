@@ -20,3 +20,13 @@ class Tests(unittest.TestCase):
     def test_preserve(self):
         b = Brief(topic="Rain", operation="Format", body="  unchanged\n")
         self.assertEqual(workflow(self.fail).invoke({"brief": b})["body"], b.body)
+
+    def test_revision_gates(self):
+        for op in ("Resize", "Feedback", "Research"):
+            b = Brief(topic="Example", operation=op, body="Some text")
+            self.assertTrue(workflow(self.fail).invoke({"brief": b})["questions"])
+            b.provider, b.consent = "Azure", True
+            self.assertTrue(workflow(self.fail).invoke({"brief": b})["questions"])
+            b.length, b.instructions, b.references = "2", "Clarify", "Source"
+            result = workflow(lambda brief: "Updated passage").invoke({"brief": b})
+            self.assertEqual(result["body"], "Updated passage")
