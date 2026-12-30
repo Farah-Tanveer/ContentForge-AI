@@ -4,7 +4,7 @@ import re
 import httpx
 from docx import Document
 from docx.enum.text import WD_COLOR_INDEX
-from forge import local, parse, workflow
+from forge import local, parse, workflow, plan
 
 
 def write(b):
@@ -30,6 +30,7 @@ def write(b):
         "preserve unrelated wording and flag conflicting or insufficient evidence. "
         "Length counts narration only. For scripts include a hook, sections and close."
     )
+    system += " Execute only these operations in order, preserving facts: " + ", ".join(plan(b))
     response = httpx.post(endpoint + "/openai/v1/chat/completions",
                           headers={"api-key": key}, timeout=90,
                           json={"model": deployment, "messages": [

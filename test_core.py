@@ -47,3 +47,17 @@ class Tests(unittest.TestCase):
         brief = Brief(topic="Waves", audience="Viewers", length="100")
         result = workflow(lambda _: body).invoke({"brief":brief})
         self.assertFalse(result["report"]["warnings"])
+
+    def test_combined(self):
+        from forge import plan
+        from unittest.mock import Mock
+        b = Brief(topic="Tides",operation="Grammar",extra_edits=["Resize","Grammar"],
+                  provider="Azure",consent=True,length="2",body="Original long passage")
+        self.assertEqual(plan(b),["Resize","Grammar"])
+        model = Mock(return_value="Edited passage")
+        result = workflow(model).invoke({"brief":b})
+        model.assert_called_once()
+        self.assertEqual(result["report"],dict(words=2,warnings=[]))
+        b.operation="Format"
+        self.assertEqual(plan(b),["Format"])
+        self.assertEqual(workflow(self.fail).invoke({"brief":b})["body"],b.body)
