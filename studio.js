@@ -561,8 +561,8 @@ async function comparePassages(prior){
   const response=await background('/api',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({action:'originality',brief:{body:body.value,references}})})
   const report=await response.json()
-  if(version!==revision)return
   if(!response.ok)return message('Originality review',report.error)
+  if(version!==revision)return
   const scope=report.semantic?
    'Local MiniLM cosine similarity ≥ '+report.threshold+' and exact eight-word matches.':
    'Semantic model unavailable. Only exact eight-word matches checked.'
@@ -635,8 +635,18 @@ async function background(path,options){
  }
  draw()
  button(row,'Cancel',async e=>{
-  e.currentTarget.disabled=true
-  await controlJob(token,'cancel')
+  const cancel=e.currentTarget
+  cancel.disabled=true
+  try{
+   const status=await controlJob(token,'cancel')
+   if(status.status==='cancelled'){
+    state='cancelled'
+    draw()
+   }
+  }catch{
+   cancel.disabled=false
+   cancel.textContent='Retry cancellation'
+  }
  })
  try{
   for(;;){
