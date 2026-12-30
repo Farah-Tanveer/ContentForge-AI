@@ -19,6 +19,9 @@ def run(data):
     if data["action"] == "research":
         return research(Search.model_validate(data))
     b = Brief.model_validate(data["brief"])
+    if data["action"] == "originality":
+        from originality import compare
+        return compare(b.body, b.references)
     if data["action"] == "export":
         return export(b, data.get("color"), data.get("style", "Sources"), data.get("evidence"))
     if data["action"] == "check":

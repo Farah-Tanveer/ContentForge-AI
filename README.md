@@ -45,3 +45,9 @@ With both servers running, run `python check_install.py` to verify the static as
 - Extra Azure revisions are planned as ordered instructions in one model call. Do not assume exact length, factual preservation or stylistic compliance. Check the report and review the document.
 - This build has not completed the planned month of private evaluation. It makes no production availability, privacy certification or cost guarantees.
 Under Find clips, an optional matching YouTube link lets you review an existing caption interval in the browser and export a clickable timestamp. Confirm the video matches the caption source before insertion. The app never downloads YouTube media or verifies the visuals automatically.
+
+## Local originality screening
+
+Install requirements-semantic.txt and download tokenizer.json and onnx/model_quint8_avx2.onnx from the sentence-transformers/all-MiniLM-L6-v2 repository under private/minilm (or set FORGE_MINILM_DIR). Model files stay outside Git. This optional CPU build targets AVX2. Set TEST_MINILM=1 to include real inference in python -m unittest, then run node test_similarity.cjs with Chrome and playwright-core.
+
+Choose Check originality for the current document and supplied sources. No internet search, external plagiarism service, other projects or retained embeddings are involved. Compare up to 320 passages per side, five or more words, using 70-word windows and a 256-token model limit. Cosine ≥ 0.74 is an initial review threshold, not a calibrated probability. Related topics can match, and short, translated or heavily paraphrased material can be missed. Without the optional model (including default Docker), the report explicitly limits coverage to exact eight-word overlaps.

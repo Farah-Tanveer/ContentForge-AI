@@ -1,4 +1,9 @@
 *{box-sizing:border-box}
+#similarity{width:100%;color:var(--purple);margin-bottom:14px}
+.match{border-top:1px solid var(--line);padding:16px 0;font-size:13px}
+.match strong{color:var(--purple)}
+.match button{margin-top:10px}
+.match p{margin:8px 0}
 #sourceAlert{background:#fff1d6;color:#834c00;margin-bottom:14px;width:100%}
 #additional input{width:auto}
 #additional label{margin:5px 0}

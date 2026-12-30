@@ -1,0 +1,20 @@
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome'})
+ try{
+  const page=await browser.newPage()
+  await page.goto('http://127.0.0.1:8765')
+  await page.click('#new')
+  await page.click('summary')
+  await page.fill('#references',"Earth's biggest living creature is a blue whale.\nShe baked bread in a warm kitchen yesterday.")
+  await page.fill('#body','The blue whale is the largest animal on the planet.')
+  await page.click('#similarity')
+  await page.waitForSelector('.match')
+  assert.equal(await page.locator('.match').count(),1)
+  assert.match(await page.innerText('.match'),/Possible paraphrase/)
+  await page.click('.match button')
+  assert.equal(await page.locator('#body').evaluate(el=>el.selectionEnd-el.selectionStart),'The blue whale is the largest animal on the planet.'.length)
+  console.log('Semantic comparison and editor selection passed')
+ }finally{await browser.close()}
+})()
