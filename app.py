@@ -34,6 +34,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
+                 "/transcripts.js": ("transcripts.js", "text/javascript; charset=utf-8"),
                  "/style.css": ("style.css", "text/css"),
                  "/sea.svg": ("sea.svg", "image/svg+xml")}
         if self.headers.get("Host") != HOST or self.path not in files:
