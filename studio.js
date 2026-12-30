@@ -17,7 +17,7 @@ document.querySelectorAll('[data-i]').forEach(el=>{
 const fields='mode topic audience tone length instructions references required banned body operation provider'.split(' ')
 const brief=()=>Object.fromEntries(fields.map(k=>[k,$(k).value]))
 const defaults=brief(), body=$('body'), dialog=document.querySelector('dialog')
-let evidence={}
+let currentBrief=null, evidence={}
 let lastSources='',pendingSources=[]
 for(const operation of ['Research','Feedback','Rewrite','Resize','Grammar']){
  const el=document.createElement('label')
@@ -44,8 +44,9 @@ function persist(){
  recent()
 }
 function recent(){
+ renderHome()
  $('list').replaceChildren()
- db.projects.slice(0,5).forEach(p=>button($('list'),p.topic,()=>openProject(p)))
+ db.projects.filter(p=>!p.sample).slice(0,5).forEach(p=>button($('list'),p.topic,()=>openProject(p)))
 }
 function options(selected){
  $('client').replaceChildren(new Option('Independent project',''),...db.clients.map(c=>new Option(c.name,c.id)))
@@ -54,6 +55,7 @@ function options(selected){
 function openProject(p={},force=false){
  if(!force && $('status').textContent==='Unsaved' && !confirm('Discard unsaved changes?')) return
  dialog.close()
+ document.body.classList.remove('landing')
  id=p.id
  $('video').value=''
  $('query').value=''
@@ -77,7 +79,7 @@ function openProject(p={},force=false){
  window.scrollTo(0,0)
 }
 $('new').onclick=()=>openProject()
-$('studio').onclick=()=>body.focus()
+$('studio').onclick=showHome
 $('save').onclick=()=>{
  if(!$('topic').value.trim())return message('Add a title before saving')
  id ||= crypto.randomUUID()
@@ -378,9 +380,7 @@ for(const [key,value] of Object.entries({heading:'# ',note:'> '})){
 window.onunhandledrejection=e=>message('Unable to complete request',e.reason.message)
 window.onbeforeunload=e=>{if($('status').textContent==='Unsaved')e.preventDefault()}
 recent()
-openProject(db.projects[0]||{sample:true,topic:'Why the Ocean Glows at Night',audience:'Curious science enthusiasts',length:'120–150',
- instructions:'Open with a vivid scene. Explain bioluminescence in simple terms and end with a memorable image.',
- body:'> Opening shot · A quiet beach after sunset\n\nYou step into the water, and suddenly a thousand tiny blue lights scatter around your ankles. You take another step. It happens again.\n\nThere’s no flashlight, no neon sign, no trick of the camera. The ocean itself seems to be glowing.\n\n# A living light\n\nLook closer. That blue trail can come from tiny organisms called dinoflagellates. When a wave rolls over them, or your foot stirs the water, some of them respond with a brief flash of light.\n\n> Editor note · Verify the species and location before recording.\n\nScientists call this bioluminescence. It’s light made by a chemical reaction inside a living thing.\n\nNow imagine that wave again. What looked like one glowing ribbon was a crowd of tiny lights, each flickering for just a moment.'})
+
 
 function sourceCard(item,results){
  const card=document.createElement('div')
@@ -868,10 +868,10 @@ function backupPanel(){
  dialog.addEventListener('close',()=>{pass.value=''},{once:true})
 }
 
-let currentBrief=null
+
 async function clientFile(action){
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})})
- if(!response.ok)throw Error('Client files unavailable in this installation.')
+ if(!response.ok)return null
  return action==='clientBrief'?response.json():response.blob()
 }
 const progress=document.createElement('div')
@@ -881,23 +881,73 @@ $('paper').addEventListener('scroll',()=>{
  const paper=$('paper')
  progress.style.setProperty('--position',100*paper.scrollTop/Math.max(1,paper.scrollHeight-paper.clientHeight)+'%')
 })
-async function loadFirst(){
+
+function renderHome(){
+ const list=$('assignments')
+ list.replaceChildren()
+ if(!db.projects.length){
+  button(list,'Create your first project',()=>openProject())
+ }
+ for(const project of db.projects.filter(p=>!p.sample)){
+  const card=document.createElement('section')
+  const client=db.clients.find(c=>c.id===project.client)
+  const label=document.createElement('small')
+  label.textContent=[client?.name||'Independent',project.mode,project.length?project.length+' words':''].filter(Boolean).join('   /   ')
+  const title=document.createElement('h2')
+  title.textContent=project.topic
+  card.append(label,title)
+  button(card,project.body?'Open draft →':'Open brief →',()=>openProject(project))
+  if(client)button(card,'Client instructions',()=>message(client.name,client.instructions))
+  if(project.id==='first-assignment'&&currentBrief?.clips)button(card,'Clip timings',showClips)
+  list.append(card)
+ }
+}
+function showClips(){
+ message('Editor cues','Source ranges are separate from the estimated narration clock. Check rights and final cuts before publishing.')
+ for(const clip of currentBrief.clips){
+  const a=document.createElement('a')
+  a.className='row'
+  a.textContent=clip.label
+  a.href=clip.url
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+  $('dialog').append(a)
+ }
+}
+function showHome(){
+ if($('status').textContent==='Unsaved'&&!confirm('Leave without saving?'))return
+ openProject({},true)
+ document.body.classList.add('landing')
+ history.replaceState(null,'',location.pathname)
+ renderHome()
+}
+async function initialize(){
+ const direct=location.hash==='#client'
+ options('')
+ recent()
  const project=await clientFile('clientBrief')
- if($('status').textContent==='Unsaved'&&!confirm('Open the original client script and discard unsaved edits?'))return
+ if(!project)return
  currentBrief=project
  const client='studio-first'
- if(!db.clients.some(c=>c.id===client))db.clients.push({id:client,name:project.clientName,audience:project.audience,instructions:project.instructions})
- openProject({...project,client},true)
- view(true)
- $('status').textContent='Client draft'
- $('words').classList.add('met')
- $('paper').scrollTop=0
+ const key='seed-local-brief-v2'
+ if(!localStorage.getItem(key)){
+  const c=db.clients.find(c=>c.id===client)
+  const profile={id:client,name:project.clientName,audience:project.audience,instructions:project.instructions,
+   preferences:{mode:project.mode,length:project.length,tone:project.tone,banned:project.banned}}
+  if(!c)db.clients.push(profile)
+  else if(c.instructions.startsWith('Educational YouTube narration.'))Object.assign(c,profile)
+  if(!db.projects.some(p=>p.id==='first-assignment')){
+   const {clips,exercises,clientName,...draft}=project
+   db.projects.unshift({...draft,id:'first-assignment',client})
+  }
+  persist()
+  localStorage.setItem(key,'1')
+ }
+ options($('client').value)
+ recent()
+ if(direct&&document.body.classList.contains('landing')){
+  const task=db.projects.find(p=>p.id==='first-assignment')
+  if(task){openProject(task);view(true)}
+ }
 }
-if(location.hash==='#client'){
- const b=document.createElement('button')
- b.id='briefLink'
- b.textContent='Open client script'
- b.onclick=loadFirst
- $('new').after(b)
- loadFirst()
-}
+initialize()
