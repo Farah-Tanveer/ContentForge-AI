@@ -2,6 +2,7 @@ import io
 import os
 import re
 import httpx
+from modes import outline
 from docx import Document
 from docx.enum.text import WD_COLOR_INDEX
 from forge import local, parse, workflow, plan
@@ -31,6 +32,8 @@ def write(b):
         "Length counts narration only. For scripts include a hook, sections and close."
     )
     system += " Execute only these operations in order, preserving facts: " + ", ".join(plan(b))
+    if b.operation == "Draft":
+        system += "\nUse these mode-specific drafting guidelines where applicable:\n" + outline(b)
     response = httpx.post(endpoint + "/openai/v1/chat/completions",
                           headers={"api-key": key}, timeout=90,
                           json={"model": deployment, "messages": [
