@@ -44,3 +44,4 @@ With both servers running, run `python check_install.py` to verify the static as
 - Changing referenced lines triggers a persistent review prompt. Check the evidence map and acknowledge changed links before export. Missing references must be restored or their markers removed. Video candidates require visual confirmation.
 - Extra Azure revisions are planned as ordered instructions in one model call. Do not assume exact length, factual preservation or stylistic compliance. Check the report and review the document.
 - This build has not completed the planned month of private evaluation. It makes no production availability, privacy certification or cost guarantees.
+Under Find clips, an optional matching YouTube link lets you review an existing caption interval in the browser and export a clickable timestamp. Confirm the video matches the caption source before insertion. The app never downloads YouTube media or verifies the visuals automatically.

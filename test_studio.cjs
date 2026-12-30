@@ -51,6 +51,16 @@ async function test(){
   assert.equal(await page.inputValue('#body'),'teh left. the middle. teh right.')
   await page.click('#undo')
   assert.equal(await page.inputValue('#body'),'teh left. teh middle. teh right.')
+  await page.setInputFiles('#upload',{name:'example.srt',mimeType:'text/plain',
+   buffer:Buffer.from('1\n00:01:03,230 --> 00:01:06,100\nA glowing wave')})
+  await page.waitForFunction(()=>document.querySelector('#references').value.includes('glowing wave'))
+  await page.fill('#video','https://youtu.be/abcdefgh123')
+  await page.fill('#query','glowing wave')
+  await page.click('#find')
+  assert.match(await page.getByText('Review video').getAttribute('href'),/t=63s$/)
+  page.once('dialog',d=>d.accept())
+  await page.locator('#dialog .row button').first().click()
+  assert.match(await page.inputValue('#body'),/Verify visuals https:.*t=63s/)
   if(process.env.TEST_WAV){
    page.once('dialog',d=>d.accept())
    await page.setInputFiles('#media',process.env.TEST_WAV)

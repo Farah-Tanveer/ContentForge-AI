@@ -55,6 +55,8 @@ function openProject(p={},force=false){
  if(!force && $('status').textContent==='Unsaved' && !confirm('Discard unsaved changes?')) return
  dialog.close()
  id=p.id
+ $('video').value=''
+ $('query').value=''
  $('scope').selectedIndex=0
  document.querySelectorAll('#additional input').forEach(el=>el.checked=false)
  $('mediaStatus').textContent=''
@@ -208,7 +210,7 @@ function update(dirty=true){
 }
 document.addEventListener('input',e=>{
  if(e.target.id==='topic')$('cover').hidden=true
- if(!dialog.contains(e.target)&&!['client','upload','query','media'].includes(e.target.id))update()
+ if(!dialog.contains(e.target)&&!['client','upload','query','media','video'].includes(e.target.id))update()
 })
 $('upload').onchange=async e=>{
  const version=revision
@@ -256,15 +258,27 @@ $('find').onclick=()=>{
   const row=document.createElement('div')
   row.className='row'
   $('dialog').append(row)
+  let url
+  try{url=clipLink($('video').value,hit.start)}
+  catch(error){return message('Check video link',error.message)}
   const label=hit.source+' · '+hit.start+' – '+hit.end
   button(row,label+' · '+hit.quote,()=>{
+   if(url&&!confirm('Confirm that '+hit.source+' belongs to this video: '+url))return
    dialog.close()
    view(false)
    const pos=body.value.lastIndexOf('\n',body.selectionStart-1)+1
-   body.setRangeText('> Clip candidate · '+label+' ['+hit.n+'] · Verify visuals\n',pos,pos,'end')
+   body.setRangeText('> Clip candidate · '+label+' ['+hit.n+'] · Verify visuals'+(url?' '+url:'')+'\n',pos,pos,'end')
    body.focus()
    update()
   })
+  if(url){
+   const link=document.createElement('a')
+   link.href=url
+   link.target='_blank'
+   link.rel='noopener noreferrer'
+   link.textContent='Review video'
+   row.append(link)
+  }
  }
 }
 $('checks').onclick=async()=>{
