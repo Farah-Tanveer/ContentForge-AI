@@ -1,4 +1,5 @@
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from pydantic import ValidationError
@@ -7,7 +8,8 @@ from forge import Brief, review
 from research import Search, research
 
 ROOT = Path(__file__).parent
-HOST = "127.0.0.1:8765"
+CONTAINER = os.getenv("FORGE_CONTAINER") == "1"
+HOST = "127.0.0.1:8766" if CONTAINER else "127.0.0.1:8765"
 
 
 def run(data):
@@ -82,4 +84,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print("http://" + HOST, flush=True)
-    ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0" if CONTAINER else "127.0.0.1", 8765), Handler).serve_forever()
