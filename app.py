@@ -15,7 +15,7 @@ def run(data):
         return research(Search.model_validate(data))
     b = Brief.model_validate(data["brief"])
     if data["action"] == "export":
-        return export(b, data.get("color"))
+        return export(b, data.get("color"), data.get("style", "Sources"), data.get("evidence"))
     if data["action"] == "check":
         result = review(b, b.body)
         result["warnings"] += inspect_sources(b.body, b.references)
