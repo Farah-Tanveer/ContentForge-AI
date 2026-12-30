@@ -176,7 +176,7 @@ function update(dirty=true){
 }
 document.addEventListener('input',e=>{
  if(e.target.id==='topic')$('cover').hidden=true
- if(!['client','upload'].includes(e.target.id))update()
+ if(!['client','upload','query'].includes(e.target.id))update()
 })
 $('upload').onchange=async e=>{
  const version=revision
@@ -184,9 +184,40 @@ $('upload').onchange=async e=>{
  if(files.reduce((n,f)=>n+f.size,0)>500000)return message('Choose less than 500 KB of text')
  const text=await Promise.all(files.map(f=>f.text()))
  if(version!==revision)return
- $('references').value=[$('references').value,...text].filter(Boolean).join('\n')
+ const lines=text.map((value,i)=>{
+  if(!/\.(srt|vtt)$/i.test(files[i].name))return value
+  const cues=captions(value)
+  if(!cues.length)throw Error('No valid caption intervals in '+files[i].name)
+  return cues.map(c=>files[i].name+' | '+c.start+' --> '+c.end+' | '+c.quote).join('\n')
+ })
+ $('references').value=[$('references').value,...lines].filter(Boolean).join('\n')
  e.target.value=''
  update()
+}
+$('find').onclick=()=>{
+ const term=$('query').value.toLowerCase().trim()
+ const hits=[]
+ $('references').value.split('\n').forEach((line,i)=>{
+  const [source,interval,...text]=line.split(' | ')
+  if(!interval||!text.length||!text.join(' ').toLowerCase().includes(term))return
+  const cue=captions(interval+'\n'+text.join(' | '))[0]
+  if(cue)hits.push({...cue,source,n:i+1})
+ })
+ message('Clip candidates',hits.length?hits.length+' matches. Showing up to 30. Verify visuals and rights before use.':'No matching captions. Upload a permitted SRT or VTT file.')
+ for(const hit of hits.slice(0,30)){
+  const row=document.createElement('div')
+  row.className='row'
+  $('dialog').append(row)
+  const label=hit.source+' · '+hit.start+' – '+hit.end
+  button(row,label+' · '+hit.quote,()=>{
+   dialog.close()
+   view(false)
+   const pos=body.value.lastIndexOf('\n',body.selectionStart-1)+1
+   body.setRangeText('> Clip candidate · '+label+' ['+hit.n+'] · Verify visuals\n',pos,pos,'end')
+   body.focus()
+   update()
+  })
+ }
 }
 $('checks').onclick=async()=>{
  const result=await request('check')
