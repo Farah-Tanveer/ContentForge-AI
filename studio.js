@@ -475,7 +475,7 @@ $('media').onchange=async event=>{
   const response=await background('/transcribe',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file})
   const data=await response.json()
   if(version!==revision){
-   status.textContent='Project changed. Transcript discarded. Import again.'
+   status.textContent='Project changed. Check the task list for a separate result.'
    return
   }
   if(!response.ok){status.textContent=data.error;return}
@@ -532,6 +532,16 @@ $('memory').onclick=()=>{
   persist()
   message('Restored defaults',db.clients[index].instructions)
  })
+ action('Compare meaning with a past project',()=>{
+  const previous=priorProjects(db.projects,selected,id)
+  message('Compare with a saved draft',previous.length?
+   'Choose one draft for this client. Only the two texts go to the local comparison worker.':
+   'No other saved drafts for this client.')
+  previous.forEach(p=>action(p.topic,()=>{
+   dialog.close()
+   return comparePassages(p)
+  }))
+ })
  action('Check for repeated passages',()=>{
   const hits=repeated(db.projects,selected,id,body.value)
   message('Same-client history',hits.length?
@@ -540,27 +550,34 @@ $('memory').onclick=()=>{
  })
 }
 
-$('similarity').onclick=async()=>{
+$('similarity').onclick=()=>comparePassages()
+async function comparePassages(prior){
  const version=revision
  const control=$('similarity')
  control.disabled=true
  control.lastChild.textContent='Comparing passages…'
  try{
-  const report=await request('originality')
+  const references=prior?prior.body.split('\n').map(line=>/^(#|>) /.test(line)?'':line).join('\n'):$('references').value
+  const response=await background('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'originality',brief:{body:body.value,references}})})
+  const report=await response.json()
   if(version!==revision)return
+  if(!response.ok)return message('Originality review',report.error)
   const scope=report.semantic?
    'Local MiniLM cosine similarity ≥ '+report.threshold+' and exact eight-word matches.':
    'Semantic model unavailable. Only exact eight-word matches checked.'
   message('Originality review',scope+'\n\n'+report.draftCount+' draft passages · '+report.sourceCount+
    ' source passages · '+report.total+' matches'+(report.total>20?' (top 20 shown)':'')+
-   '\nSupplied sources only. Passages under five words, headings and editor notes are excluded. Similarity alone cannot establish plagiarism.')
+   '\n'+(prior?'Compared only with “'+prior.topic+'”.':'Supplied sources only.')+
+   ' Passages under five words, draft headings and editor notes are excluded. Similarity alone cannot establish plagiarism.')
   for(const hit of report.matches){
    const card=document.createElement('div')
    card.className='match'
    const title=document.createElement('strong')
    title.textContent=hit.exact?'Exact overlap':'Possible paraphrase · cosine '+hit.cosine
    card.append(title)
-   for(const text of ['Draft line '+hit.line+' · '+hit.draft,'Source ['+hit.source+'] · '+hit.original]){
+   const origin=prior?prior.topic+' · line '+hit.source:'Source ['+hit.source+']'
+   for(const text of ['Draft line '+hit.line+' · '+hit.draft,origin+' · '+hit.original]){
     const p=document.createElement('p')
     p.textContent=text
     card.append(p)
