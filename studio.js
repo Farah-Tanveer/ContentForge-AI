@@ -197,7 +197,7 @@ $('upload').onchange=async e=>{
  const skipped=[]
  e.target.value=''
  const text=await Promise.all(files.map(async f=>{
-  if(!/\.(pdf|docx)$/i.test(f.name))return f.text()
+  if(!/\.(pdf|docx|png|jpe?g)$/i.test(f.name))return f.text()
   const payload=await new Promise((resolve,reject)=>{
    const reader=new FileReader()
    reader.onload=()=>resolve(reader.result.split(',')[1])
