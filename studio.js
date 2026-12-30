@@ -18,6 +18,14 @@ const fields='mode topic audience tone length instructions references required b
 const brief=()=>Object.fromEntries(fields.map(k=>[k,$(k).value]))
 const defaults=brief(), body=$('body'), dialog=document.querySelector('dialog')
 let evidence={}
+for(const operation of ['Research','Feedback','Rewrite','Resize','Grammar']){
+ const el=document.createElement('label')
+ const box=document.createElement('input')
+ box.type='checkbox'
+ box.value=operation
+ el.append(box,' '+operation)
+ $('additional').append(el)
+}
 let db=JSON.parse(localStorage.getItem('forge1')||'{"projects":[],"clients":[]}'), id, previous, timer, revision=0
 function message(title,text=''){
  $('title').textContent=title
@@ -47,6 +55,7 @@ function openProject(p={},force=false){
  dialog.close()
  id=p.id
  $('scope').selectedIndex=0
+ document.querySelectorAll('#additional input').forEach(el=>el.checked=false)
  $('mediaStatus').textContent=''
  evidence={...p.evidence}
  previous=undefined
@@ -139,8 +148,10 @@ $('client').onchange=()=>{
  openProject({client:next,audience:c?.audience,instructions:c?.instructions},true)
 }
 async function request(action,consent=false,content=body.value){
+ const extra_edits=action==='write'&&!$('combine').hidden?
+  Array.from(document.querySelectorAll('#additional input:checked'),el=>el.value):[]
  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
- body:JSON.stringify({action,brief:{...brief(),body:content,consent},color:$('color').value,
+ body:JSON.stringify({action,brief:{...brief(),body:content,consent,extra_edits},color:$('color').value,
   style:$('style').value,evidence:action==='export'&&$('style').value!=='Sources'?evidence:undefined})})
  if(!response.ok)throw Error((await response.json()).error)
  return action==='export'?response.blob():response.json()
@@ -175,6 +186,7 @@ function update(dirty=true){
  $('undo').disabled=previous===undefined
  const op=$('operation').value
  $('scopeLabel').hidden=['Draft','Review','Format'].includes(op)
+ $('combine').hidden=$('scopeLabel').hidden||$('provider').value!=='Azure'
  $('generate').lastChild.textContent={Draft:'Generate draft',Review:'Run checks',Format:'Export DOCX',Grammar:'Correct grammar',Rewrite:'Rewrite text',Resize:'Adjust length',Feedback:'Apply feedback',Research:'Update from sources'}[op]
  $('hint').textContent=['Review','Format'].includes(op)?'Runs locally':$('provider').value==='Azure'?'Requires approval for each request':op==='Draft'?'Local starter template · No AI calls':'Limited local substitutions'
  resize()

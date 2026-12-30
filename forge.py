@@ -19,6 +19,7 @@ class Brief(BaseModel):
     consent: bool = False
     operation: Literal["Draft", "Review", "Grammar", "Rewrite", "Format",
                        "Resize", "Feedback", "Research"] = "Draft"
+    extra_edits: list[Literal["Grammar","Resize","Feedback","Research","Rewrite"]] = Field(default_factory=list)
     body: str = Field(default="", max_length=100000)
 
 
@@ -58,8 +59,16 @@ def phrases(value):
     return {s.strip().casefold() for s in value.split(",") if s.strip()}
 
 
+def plan(b):
+    if b.operation in ("Review","Format","Draft"):
+        return [b.operation]
+    requested = {b.operation, *b.extra_edits}
+    return [op for op in ("Research","Feedback","Rewrite","Resize","Grammar") if op in requested]
+
+
 def questions(b):
     issues = []
+    steps = plan(b)
     if b.mode == "Auto":
         modes = re.findall(r"\b(script|blog|article)\b", b.topic.lower())
         if len(set(modes)) != 1:
@@ -73,7 +82,7 @@ def questions(b):
             issues.append("Specify the intended audience.")
         if not b.length.strip():
             issues.append("Set a narration target or range.")
-    if b.operation in ("Draft", "Research", "Rewrite", "Feedback"):
+    if set(steps).intersection(("Draft", "Research", "Rewrite", "Feedback")):
         request = b.topic + " " + b.instructions
         if b.mode == "Academic writing" and re.search(
                 r"\b(results?|findings|experiment|manuscript)\b", request, re.I
@@ -99,13 +108,13 @@ def questions(b):
         if limits and not limits[0] <= int(target) <= limits[1]:
             issues.append("Resolve conflicting word targets.")
             break
-    if b.operation in ("Resize", "Feedback", "Research") and b.provider != "Azure":
+    if (len(steps)>1 or set(steps).intersection(("Resize","Feedback","Research"))) and b.provider != "Azure":
         issues.append("This revision requires an Azure deployment. Local templates cannot perform it.")
-    if b.operation == "Resize" and not b.length:
+    if "Resize" in steps and not b.length:
         issues.append("Specify the target length for the text being revised.")
-    if b.operation == "Feedback" and not b.instructions.strip():
+    if "Feedback" in steps and not b.instructions.strip():
         issues.append("Enter the feedback in Instructions.")
-    if b.operation == "Research" and not b.references.strip():
+    if "Research" in steps and not b.references.strip():
         issues.append("Use Research topic to select supporting sources first.")
     if b.provider == "Azure" and not b.consent and b.operation not in ("Review", "Format"):
         issues.append("Approve this Azure request or switch to Local.")

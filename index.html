@@ -32,6 +32,9 @@
 <label>Word note highlight<select id="color"><option>Yellow</option><option>Green</option><option>None</option></select></label></details>
 <div class="pair"><label>Provider<select id="provider"><option>Local</option><option>Azure</option></select></label><label>Action<select id="operation"><option>Draft</option><option>Grammar</option><option>Rewrite</option><option>Resize</option><option>Feedback</option><option>Research</option><option>Review</option><option>Format</option></select></label></div>
 <label id="scopeLabel" hidden>Revision scope<select id="scope"><option>Full document</option><option>Selection only</option></select></label>
+<details id="combine" hidden><summary>Combine Azure edits</summary>
+<small>Apply selected edits alongside the main action in one request.</small>
+<div id="additional"></div></details>
 <button class="primary" id="generate" data-i="spark">Generate draft</button><small id="hint"></small>
 </section>
 <article><div class="toolbar"><button class="active" id="editor" data-i="edit">Editor</button><button id="preview" data-i="eye">Preview</button><button id="checks" data-i="check">Checks</button><button id="undo" title="Restore before last generation" data-i="undo"></button><button id="copy" title="Copy document" data-i="copy"></button></div>
