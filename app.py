@@ -11,6 +11,9 @@ HOST = "127.0.0.1:8765"
 
 
 def run(data):
+    if data["action"] == "extract":
+        from documents import extract
+        return extract(data["name"], data["payload"])
     if data["action"] == "research":
         return research(Search.model_validate(data))
     b = Brief.model_validate(data["brief"])
